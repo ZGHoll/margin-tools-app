@@ -5,6 +5,7 @@ package main
 // flagged the app.
 
 import (
+	"net/url"
 	"path/filepath"
 	"runtime"
 	"syscall"
@@ -12,6 +13,11 @@ import (
 
 	"golang.org/x/sys/windows"
 )
+
+// bugURL: where the site's own "Report a bug or suggest an idea" goes, with this app's version filled in and nothing else.
+func bugURL() string {
+	return "https://github.com/ZGHoll/Margin/issues/new?title=" + url.QueryEscape("Windows app "+appVersion+": ")
+}
 
 // openLink opens an address in the browser (tests replace it).
 var openLink = func(url string) {

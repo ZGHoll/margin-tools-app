@@ -139,6 +139,8 @@ func (a *app) do(action string, value string) (view, error) {
 		go a.act("send")
 	case "site":
 		openLink(siteURL + value)
+	case "bug":
+		openLink(bugURL())
 	case "update":
 		a.openUpdate()
 	case "folder":

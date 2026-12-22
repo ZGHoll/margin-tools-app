@@ -31,6 +31,7 @@ func setupTray(a *app) {
 	send := systray.AddMenuItem("Send my file now", "")
 	systray.AddSeparator()
 	site := systray.AddMenuItem("Open margintools.app", "")
+	bug := systray.AddMenuItem("Report a bug", "")
 	pause := systray.AddMenuItemCheckbox("Pause uploads", "Until you turn them back on", false)
 	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quit", "")
@@ -83,6 +84,8 @@ func setupTray(a *app) {
 				go a.act("send")
 			case <-site.ClickedCh:
 				openLink(siteURL)
+			case <-bug.ClickedCh:
+				openLink(bugURL())
 			case <-pause.ClickedCh:
 				a.s.mu.Lock()
 				a.s.Paused = !a.s.Paused

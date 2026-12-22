@@ -16,7 +16,7 @@ html, body { margin:0; height:100%; background:var(--panel); color:var(--text); 
   user-select:none; cursor:default; overflow:hidden; display:flex; flex-direction:column; }
 .band { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); }
 .band .t { font:700 19px "Cinzel Margin", Georgia, serif; color:var(--goldHi); }
-.band .st { font-size:12.5px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.band .st { font-size:12.5px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 .page { padding:12px; display:flex; flex-direction:column; gap:10px; flex:1; min-height:0; }
 #today { flex:none; }
 li.warn span:last-child { color:var(--neg); }
@@ -56,7 +56,7 @@ li .tm { color:var(--grey); width:64px; flex:none; }
   border-top:1px solid var(--line); background:var(--panel); color:var(--grey); font-size:12.5px; }
 .foot > * { white-space:nowrap; }
 #ver { overflow:hidden; text-overflow:ellipsis; }
-.foot .right { margin-left:auto; }
+.foot .right, .band .right { flex:none; white-space:nowrap; margin-left:auto; }
 #get { margin-left:-11px; }   /* reads on from "is out:" */
 .warn { color:var(--neg); }
 .ok { color:var(--goldHi); }
@@ -75,6 +75,7 @@ a:hover { text-decoration:underline; }
     <circle cx="26" cy="38" r="5" fill="url(#g)"/><path d="M26 38 L36.6 34.5 L29.5 27.4 Z" fill="url(#g)"/></svg>
   <span class="t">Margin Tools</span>
   <span class="st" id="status"></span>
+  <a class="right small" id="bug" onclick="act('bug')" title="Or suggest an idea. Opens Margin's page on GitHub">Report a bug</a>
 </div>
 
 <!-- first run -->

@@ -35,6 +35,11 @@ It reads the addon's own saved file (`MarginScanner.lua`) and writes the addon's
 folders above. With Start with Windows on, it also has a line in your user's startup list. Nothing else. It never
 installs updates by itself: when a new version is out, its window shows a link.
 
+## Bugs and ideas
+
+**Report a bug**, in the app's window or its menu by the clock, opens [Margin's page for bugs and ideas](https://github.com/ZGHoll/Margin/issues/new).
+You need a free GitHub account to post there.
+
 ## Build
 
 ```
