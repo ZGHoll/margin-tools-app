@@ -1,0 +1,56 @@
+name: Release
+
+# Started by hand: tests and builds the app from main, then publishes it as a GitHub release (v + appVersion) with the zip
+# margintools.app/app links to. It stops if that version is already out.
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What's new, in a line or two (shown on the release)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff   # v5
+        with:
+          go-version-file: go.mod
+
+      - name: Check and test
+        shell: bash
+        run: |
+          go mod verify
+          go vet ./...
+          go test ./...
+
+      - name: Build the zip
+        shell: bash
+        run: |
+          go build -trimpath -ldflags "-H windowsgui" -o MarginTools/MarginTools.exe .
+          cp LICENSE PRIVACY.md MarginTools/
+          cp -r licenses MarginTools/licenses
+          7z a -tzip MarginTools.zip MarginTools > /dev/null
+          sha256sum MarginTools.zip MarginTools/MarginTools.exe | tee checksums.txt
+
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          v=v$(sed -n 's/^const appVersion = "\(.*\)"$/\1/p' main.go)
+          [ "$v" != "v" ]
+          if gh release view "$v" > /dev/null 2>&1; then echo "$v is already out"; exit 1; fi
+          printf '%s\n\nUnzip it somewhere you will keep it, then open MarginTools.exe. More: https://margintools.app/app\n' "$NOTES" > notes.md
+          gh release create "$v" MarginTools.zip checksums.txt --target "$GITHUB_SHA" --title "Margin Tools for Windows ${v#v}" --notes-file notes.md
