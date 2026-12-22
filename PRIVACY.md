@@ -1,0 +1,35 @@
+# Privacy
+
+The app talks only to margintools.app and Margin's upload service. There are no ads, no analytics and no account.
+
+## What it sends
+
+When the game saves the addon's file, and only while **Send my file when the game saves it** is on, the app sends the parts
+of that file Margin uses:
+
+- item scans (vendor prices, item levels and the like) and recipe skill levels
+- where you gathered herbs and ore, and the legs between them
+- dungeon runs: time, loot, group size, level and class
+- disenchant results
+- your auction sales: item, quantity, price and time
+- a few auction ids you saw, with your server and faction, so Margin knows which market they were at
+- the addon's error notes, and counts of which addon features you used
+
+"Share with Margin" and the other switches in the addon's Settings leave parts of this out.
+
+**Names:** only if you turn on "Show me on the leaderboards" in the addon, the name you typed there is sent, and your full
+clears with a party of five carry the five character names and classes. It's off unless you turn it on.
+
+**Never sent:** your gold ledger, mail, settings or anything else on your PC. These parts are cut out on your PC, before
+anything is sent (`trim.go`).
+
+## What it downloads
+
+The price file, the address of the upload service, and the number of the newest app version. Like any website, the server
+sees your internet address when the app connects. The upload service uses it only to limit how often one address can
+upload, and doesn't store it.
+
+## Turning it off
+
+Each switch in the app's window works at once: prices, uploads and Start with Windows. Pause, in the menu of the icon by
+the clock, stops everything. How uploads are used is described on [margintools.app/upload](https://margintools.app/upload.html).

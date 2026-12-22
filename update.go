@@ -1,0 +1,148 @@
+package main
+
+// "A newer version is out": margintools.app/app.json, read at start and every 6 hours, says which version is the
+// newest. The window shows one quiet line with a link; the app never downloads or runs anything itself. No file, no
+// connection or a file that isn't right means no line, and nothing in the activity list.
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+)
+
+const (
+	updateEvery = 6 * time.Hour
+	updateRetry = 15 * time.Minute // no connection (often so right after Windows starts)
+	updateMax   = 4 * 1024
+)
+
+// newer: a version newer than this one. URL is empty when the file's address isn't one the app opens.
+type newer struct {
+	Version string
+	URL     string
+	Note    string
+}
+
+var versionForm = regexp.MustCompile(`^\d{1,6}(\.\d{1,6}){0,3}$`)
+
+// newerThan compares versions number by number: 0.1.10 is newer than 0.1.9, and 0.2 is the same as 0.2.0.
+func newerThan(a, b string) bool {
+	if !versionForm.MatchString(a) || !versionForm.MatchString(b) {
+		return false
+	}
+	x, y := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(x) || i < len(y); i++ {
+		var p, q int
+		if i < len(x) {
+			p, _ = strconv.Atoi(x[i])
+		}
+		if i < len(y) {
+			q, _ = strconv.Atoi(y[i])
+		}
+		if p != q {
+			return p > q
+		}
+	}
+	return false
+}
+
+// updateLink: the address as it will be opened, or "" unless it's https on exactly one of these sites.
+func updateLink(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "https" || u.User != nil {
+		return ""
+	}
+	switch strings.ToLower(u.Host) {
+	case "margintools.app", "drive.google.com", "github.com":
+		return u.String()
+	}
+	return ""
+}
+
+// readUpdate: what app.json says, or nil when there's nothing newer or it isn't right.
+func readUpdate(b []byte) *newer {
+	var f struct {
+		Version string `json:"version"`
+		URL     string `json:"url"`
+		Note    string `json:"note"`
+	}
+	if json.Unmarshal(b, &f) != nil || !newerThan(f.Version, appVersion) {
+		return nil
+	}
+	note := []rune(strings.TrimSpace(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return ' '
+		}
+		return r
+	}, f.Note)))
+	if len(note) > 100 {
+		note = append(note[:97], []rune("...")...)
+	}
+	return &newer{Version: f.Version, URL: updateLink(f.URL), Note: string(note)}
+}
+
+// checkUpdate reads app.json once. An error means no answer (try again sooner than 6 hours).
+func (a *app) checkUpdate() error {
+	var n *newer
+	b, err := fetchUpdate()
+	if err == nil {
+		n = readUpdate(b)
+	}
+	a.mu.Lock()
+	a.newer = n
+	a.mu.Unlock()
+	a.changed()
+	return err
+}
+
+func fetchUpdate() ([]byte, error) {
+	req, err := http.NewRequest("GET", siteURL+"/app.json", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, updateMax+1))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode >= 500 {
+		return nil, fmt.Errorf("status %d", resp.StatusCode)
+	}
+	if resp.StatusCode != 200 || len(b) > updateMax {
+		return nil, nil // not there, or not the file it should be: the usual 6 hours
+	}
+	return b, nil
+}
+
+func (a *app) watchUpdate() {
+	defer stopped()
+	for {
+		wait := updateEvery
+		if a.checkUpdate() != nil {
+			wait = updateRetry
+		}
+		time.Sleep(wait)
+	}
+}
+
+// openUpdate opens the newer version's page in the browser (the notice's Get it).
+func (a *app) openUpdate() {
+	a.mu.Lock()
+	n := a.newer
+	a.mu.Unlock()
+	if n != nil && n.URL != "" {
+		openLink(n.URL)
+	}
+}

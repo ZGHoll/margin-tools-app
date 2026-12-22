@@ -1,0 +1,18 @@
+MarginScannerDB = {
+["version"] = 3,
+["items"] = {
+[2447] = 12, -- a comment with } and "quote
+[2449] = "a string with { brace and \" escaped quote",
+},
+["gold"] = {
+["runs"] = {
+{
+["w"] = "Blackrock Spire: Lower",
+
+["clear"] = 3151,
+},
+},
+["board"] = "Suln",
+},
+["scanned"] = 1796720386,
+}

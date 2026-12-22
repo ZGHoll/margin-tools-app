@@ -1,0 +1,48 @@
+name: Build
+
+# Tests the app and builds MarginTools.exe on every push. The zip is kept on the run's page for 30 days; nothing is
+# published. Actions are pinned to exact commits, so a build only ever uses what was reviewed.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff   # v5
+        with:
+          go-version-file: go.mod
+
+      - name: Check the code
+        shell: bash
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go mod verify
+          go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        shell: bash
+        run: |
+          go build -trimpath -ldflags "-H windowsgui" -o out/MarginTools.exe .
+          cp LICENSE PRIVACY.md out/
+          cp -r licenses out/licenses
+          sha256sum out/MarginTools.exe | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: MarginTools
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
