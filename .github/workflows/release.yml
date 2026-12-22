@@ -1,7 +1,7 @@
 name: Release
 
 # Started by hand: tests and builds the app from main, then publishes it as a GitHub release (v + appVersion) with the zip
-# margintools.app/app links to. It stops if that version is already out.
+# margintools.app/client links to. It stops if that version is already out.
 on:
   workflow_dispatch:
     inputs:
@@ -52,5 +52,5 @@ jobs:
           v=v$(sed -n 's/^const appVersion = "\(.*\)"$/\1/p' main.go)
           [ "$v" != "v" ]
           if gh release view "$v" > /dev/null 2>&1; then echo "$v is already out"; exit 1; fi
-          printf '%s\n\nUnzip it somewhere you will keep it, then open MarginTools.exe. More: https://margintools.app/app\n' "$NOTES" > notes.md
+          printf '%s\n\nUnzip it somewhere you will keep it, then open MarginTools.exe. More: https://margintools.app/client\n' "$NOTES" > notes.md
           gh release create "$v" MarginTools.zip checksums.txt --target "$GITHUB_SHA" --title "Margin Tools for Windows ${v#v}" --notes-file notes.md
