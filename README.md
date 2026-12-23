@@ -32,8 +32,9 @@ The addon keeps working without the app.
 ## What it touches on your PC
 
 It reads the addon's own saved file (`MarginScanner.lua`) and writes the addon's `Prices.lua`, plus its own settings in the
-folders above. With Start with Windows on, it also has a line in your user's startup list. Nothing else. It never
-installs updates by itself: when a new version is out, its window shows a link.
+folders above. With Start with Windows on, it also has a line in your user's startup list. Nothing else. When a
+new version is out it asks, and downloads nothing until you click Update. The update comes from this project's own releases,
+has to match the SHA-256 on margintools.app, and is taken back if the new version doesn't start (`selfupdate.go`).
 
 ## Bugs and ideas
 

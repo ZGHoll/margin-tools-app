@@ -39,7 +39,8 @@ type state struct {
 	NextPrice int64                 `json:"nextPrice"`
 	Files     map[string]*fileState `json:"files"`
 	Log       []event               `json:"log"`
-	Problem   string                `json:"problem"` // the last thing that went wrong, until it works again
+	Prompted  string                `json:"prompted"` // the newest version its window opened for by itself
+	Problem   string                `json:"problem"`  // the last thing that went wrong, until it works again
 }
 
 func stateDir() string {

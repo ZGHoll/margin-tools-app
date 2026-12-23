@@ -25,7 +25,8 @@ anything is sent (`trim.go`).
 
 ## What it downloads
 
-The price file, the address of the upload service, and the number of the newest app version. Like any website, the server
+The price file, the address of the upload service, and the number of the newest app version. If you click Update, the new version
+from this project's GitHub releases. Like any website, the server
 sees your internet address when the app connects. The upload service uses it only to limit how often one address can
 upload, and doesn't store it.
 

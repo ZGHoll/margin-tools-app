@@ -48,6 +48,11 @@ type view struct {
 	Newer     string           `json:"newer"`     // a newer version that's out, or ""
 	NewerNote string           `json:"newerNote"` // a short line about it
 	NewerLink bool             `json:"newerLink"` // it has a page to open
+	OneClick  bool             `json:"oneClick"`  // Margin can update itself to it
+	Asking    bool             `json:"asking"`    // the update prompt shows
+	UpdStage  string           `json:"updStage"`
+	UpdPct    int              `json:"updPct"`
+	UpdError  string           `json:"updError"`
 }
 
 func (a *app) view() view {
@@ -92,7 +97,10 @@ func (a *app) view() view {
 	v.Busy = a.working > 0
 	if a.newer != nil {
 		v.Newer, v.NewerNote, v.NewerLink = a.newer.Version, a.newer.Note, a.newer.URL != ""
+		v.OneClick = a.newer.SHA != ""
 	}
+	v.Asking = (a.asking && v.OneClick) || a.upd.Stage != "" || a.upd.Error != ""
+	v.UpdStage, v.UpdPct, v.UpdError = a.upd.Stage, a.upd.Pct, a.upd.Error
 	v.Loot = lootRows(a.drops, time.Now())
 	v.Doing, v.Said = map[string]bool{}, map[string]said2{}
 	for k, d := range a.doing {
@@ -143,8 +151,21 @@ func (a *app) do(action string, value string) (view, error) {
 		openLink(siteURL + value)
 	case "bug":
 		openLink(bugURL())
-	case "update":
+	case "ask":
+		a.ask(true)
+	case "later":
+		a.ask(false)
+	case "getIt":
 		a.openUpdate()
+	case "update":
+		a.mu.Lock()
+		one := a.newer != nil && a.newer.SHA != ""
+		a.mu.Unlock()
+		if one {
+			go a.runUpdate()
+		} else {
+			a.openUpdate()
+		}
 	case "folder":
 		if dir := pickFolder(); dir != "" {
 			if !isWow(dir) && isWow(filepath.Join(dir, "_forever_")) {

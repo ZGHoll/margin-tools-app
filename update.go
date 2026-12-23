@@ -1,7 +1,7 @@
 package main
 
 // "A newer version is out": margintools.app/app.json, read at start and every 6 hours, says which version is the
-// newest. The window shows one quiet line with a link; the app never downloads or runs anything itself. No file, no
+// newest. The window shows one quiet line for it, and asks once when Margin starts (selfupdate.go). No file, no
 // connection or a file that isn't right means no line, and nothing in the activity list.
 
 import (
@@ -28,6 +28,7 @@ type newer struct {
 	Version string
 	URL     string
 	Note    string
+	SHA     string // its zip's SHA-256; "" means no one-click update, only the link
 }
 
 var versionForm = regexp.MustCompile(`^\d{1,6}(\.\d{1,6}){0,3}$`)
@@ -72,6 +73,7 @@ func readUpdate(b []byte) *newer {
 		Version string `json:"version"`
 		URL     string `json:"url"`
 		Note    string `json:"note"`
+		SHA     string `json:"sha256"`
 	}
 	if json.Unmarshal(b, &f) != nil || !newerThan(f.Version, appVersion) {
 		return nil
@@ -85,7 +87,11 @@ func readUpdate(b []byte) *newer {
 	if len(note) > 100 {
 		note = append(note[:97], []rune("...")...)
 	}
-	return &newer{Version: f.Version, URL: updateLink(f.URL), Note: string(note)}
+	sha := strings.ToLower(strings.TrimSpace(f.SHA))
+	if !shaForm.MatchString(sha) {
+		sha = ""
+	}
+	return &newer{Version: f.Version, URL: updateLink(f.URL), Note: string(note), SHA: sha}
 }
 
 // checkUpdate reads app.json once. An error means no answer (try again sooner than 6 hours).
@@ -128,16 +134,20 @@ func fetchUpdate() ([]byte, error) {
 
 func (a *app) watchUpdate() {
 	defer stopped()
+	asked := false
 	for {
 		wait := updateEvery
 		if a.checkUpdate() != nil {
 			wait = updateRetry
+		} else if !asked {
+			asked = true
+			a.offerUpdate(func() { openWindow(a) })
 		}
 		time.Sleep(wait)
 	}
 }
 
-// openUpdate opens the newer version's page in the browser (the notice's Get it).
+// openUpdate opens the newer version's page in the browser (Get it, where there's no one-click update).
 func (a *app) openUpdate() {
 	a.mu.Lock()
 	n := a.newer

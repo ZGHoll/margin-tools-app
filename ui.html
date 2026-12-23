@@ -65,6 +65,18 @@ a { color:var(--goldHi); text-decoration:none; cursor:pointer; }
 #wowPath { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 a:hover { text-decoration:underline; }
 .hide { display:none !important; }
+  /* the update prompt (Zach, 12/23/2026) */
+#upd { position:fixed; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; background:rgba(8,11,20,.72); }
+#upd .card { width:334px; background:var(--panel); border:1px solid var(--edge); border-radius:6px; overflow:hidden; }
+#upd .h { padding:11px 16px; border-bottom:1px solid var(--line); font:700 17px "Cinzel Margin", Georgia, serif; color:var(--goldHi); }
+#upd .b { padding:14px 16px 16px; }
+#updV { color:#fff; font-size:16px; }
+#updN { color:var(--grey); font-size:13px; margin-top:5px; overflow-wrap:anywhere; }
+#upd .row { display:flex; margin-top:15px; }
+#upd .pill { height:28px; }
+#upd .pill + .pill { margin-left:-6px; padding-left:20px; border-radius:0; clip-path:polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 9px 50%); }
+#upd .bar { height:6px; margin-top:14px; border-radius:3px; background:var(--soft); overflow:hidden; }
+#upd .bar i { display:block; height:100%; width:0; background:var(--main); transition:width .2s; }
   /* Looted: a tab beside Today, there only when you looted something big (Zach, 12/23/2026) */
 #today .lab { height:16px; align-items:center; }
 .lab .tabs { display:flex; gap:16px; }
@@ -141,8 +153,19 @@ a:hover { text-decoration:underline; }
     <div class="set"><span style="color:var(--grey); flex:none">WoW folder</span><a class="small" id="wowPath" onclick="act('folder')" title="Choose another folder"></a></div>
   </div>
 </div>
+<div id="upd" class="hide">
+  <div class="card">
+    <div class="h" id="updH"></div>
+    <div class="b">
+      <div id="updV"></div>
+      <div id="updN"></div>
+      <div class="bar" id="updBar"><i id="updI"></i></div>
+      <div class="row" id="updRow"><span class="pill solid" id="updGo" onclick="act('update')"></span><span class="pill" id="updGet" onclick="act('getIt')">Download it</span><span class="pill" onclick="act('later')">Later</span></div>
+    </div>
+  </div>
+</div>
 <div class="foot">
-  <span id="ver"></span><a id="get" class="hide" onclick="act('update')">Get it</a><a class="right" onclick="act('site','/upload.html#what')">What gets sent</a><a onclick="act('site','')">margintools.app</a>
+  <span id="ver"></span><a id="get" class="hide" onclick="getNewer()">Get it</a><a class="right" onclick="act('site','/upload.html#what')">What gets sent</a><a onclick="act('site','')">margintools.app</a>
 </div>
 
 <script>
@@ -159,6 +182,23 @@ function fit(el) {
     if (cut < 0) return;
     el.textContent = t.slice(0, cut);
   }
+}
+var oneClick = false;
+function getNewer() { act(oneClick ? "ask" : "update"); }
+function drawUpdate(v) {
+  oneClick = v.oneClick;
+  text("get", oneClick ? "Update" : "Get it");
+  show("get", v.newer && (oneClick || v.newerLink));
+  show("upd", v.asking);
+  if (!v.asking) return;
+  var on = !!v.updStage, bad = !on && v.updError;
+  text("updH", on ? "Updating" : bad ? "Update didn't work" : "Update available");
+  text("updV", v.updStage === "swap" ? "Starting version " + v.newer + "..." : on ? "Getting version " + v.newer + "..."
+    : bad ? (v.newer ? "Version " + v.newer : "It") + " wasn't installed" : "Version " + v.newer + " is ready");
+  text("updN", on ? "Margin closes and opens again by itself." : bad || v.newerNote || "Margin closes and opens again by itself.");
+  text("updGo", bad ? "Try again" : "Update");
+  show("updBar", on); show("updRow", !on); show("updGet", bad && v.newerLink);
+  $("updI").style.width = (v.updPct || 0) + "%";
 }
 var onLoot = false, drops = 0;
 function tab(loot) {
@@ -190,10 +230,10 @@ function mtDraw(v) {
   sig = s;
   show("first", v.first); show("main", !v.first);
   // a newer version: one quiet line in place of this one's number, with a link when there's a page to open
-  text("ver", v.newer ? "Version " + v.newer + " is out" + (v.newerLink ? ":" : "") : "Version " + v.version);
+  text("ver", v.newer ? "Version " + v.newer + (v.oneClick ? ":" : " is out" + (v.newerLink ? ":" : "")) : "Version " + v.version);
   $("ver").title = v.newer ? (v.newerNote ? v.newerNote + " " : "") + "(You have " + v.version + ")" : "";
   $("get").title = v.newerNote || "";
-  show("get", v.newer && v.newerLink);
+  drawUpdate(v);
   if (v.first) {
     $("fFound").innerHTML = v.wowFound ? '<span class="ok">&#10003;</span> Found World of Warcraft: Forever'
       : '<span class="warn">Couldn\'t find World of Warcraft: Forever.</span> Choose its folder (the one named _forever_).';
