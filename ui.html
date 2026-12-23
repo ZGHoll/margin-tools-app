@@ -65,6 +65,18 @@ a { color:var(--goldHi); text-decoration:none; cursor:pointer; }
 #wowPath { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 a:hover { text-decoration:underline; }
 .hide { display:none !important; }
+  /* Looted: a tab beside Today, there only when you looted something big (Zach, 12/23/2026) */
+#today .lab { height:16px; align-items:center; }
+.lab .tabs { display:flex; gap:16px; }
+.lab .tabs b { font-weight:400; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--label); }
+.lab .tabs b.on { color:#fff; }
+.lab .tabs b.go { cursor:pointer; }
+.lab .tabs b.go:hover { color:var(--goldHi); }
+#loot { height:104px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--edge) transparent; }
+#loot .nm { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+#loot .k { flex:none; color:var(--grey); font-size:12px; }
+#loot .g { flex:none; margin-left:auto; }
+.q2 { color:#5fd35f; } .q3 { color:#5aa2ff; } .q4 { color:#b974ff; } .q5 { color:#ff9a3d; }   /* the game's item colours, lighter to read on navy */
   #first li { height:auto; align-items:flex-start; padding:3px 0; line-height:20px; white-space:normal; }
   #first li span:first-child { width:14px; flex:none; }  /* the first screen shows each line in full */
 </style></head><body>
@@ -117,8 +129,9 @@ a:hover { text-decoration:underline; }
     </div>
   </div>
   <div class="box" id="today">
-    <div class="lab"><span>Today</span><span></span></div>
+    <div class="lab"><span class="tabs"><b id="tabLog" onclick="tab(false)">Today</b><b id="tabLoot" class="hide" onclick="tab(true)"></b></span><span id="lootDays"></span></div>
     <ul id="log"></ul>
+    <ul id="loot" class="hide"></ul>
   </div>
   <div class="box">
     <div class="lab"><span>Settings</span><span></span></div>
@@ -146,6 +159,29 @@ function fit(el) {
     if (cut < 0) return;
     el.textContent = t.slice(0, cut);
   }
+}
+var onLoot = false, drops = 0;
+function tab(loot) {
+  onLoot = loot && drops > 0;
+  show("tabLoot", drops > 0); show("loot", onLoot); show("log", !onLoot);
+  $("tabLoot").className = drops ? (onLoot ? "on" : "go") : "hide";
+  $("tabLog").className = drops ? (onLoot ? "go" : "on") : "";
+  text("lootDays", onLoot ? "last 7 days" : "");
+}
+function drawLoot(rows) {
+  drops = rows.length;
+  text("tabLoot", "Looted " + drops);
+  var ul = $("loot");
+  ul.innerHTML = "";
+  rows.forEach(function (r) {
+    var li = document.createElement("li");
+    li.innerHTML = '<span class="tm"></span><span class="nm"></span><span class="k"></span><span class="g"></span>';
+    [r.when, r.name, r.boe ? "BoE" : "", r.price].forEach(function (t, i) { li.children[i].textContent = t; });
+    li.children[1].classList.add("q" + r.q);
+    li.title = r.name + (r.price ? " (" + r.price + " after the auction house's cut)" : "");
+    ul.appendChild(li);
+  });
+  tab(onLoot);
 }
 var sig = "";
 function mtDraw(v) {
@@ -200,6 +236,7 @@ function mtDraw(v) {
     log.appendChild(li);
     fit(li.children[1]);
   });
+  drawLoot(v.loot || []);
   $("swPrices").classList.toggle("on", v.prices);
   $("swUploads").classList.toggle("on", v.uploads && !v.paused);
   $("swStartup").classList.toggle("on", v.startup);

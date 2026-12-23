@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = "0.1.7"
+const appVersion = "0.1.8"
 
 //go:embed assets/*.ico ui.html
 var files embed.FS
@@ -27,7 +27,8 @@ type app struct {
 	kick     chan bool // a "look now" for the watcher (true: send now)
 	doing    map[string]bool
 	said     map[string]said
-	newer    *newer // a newer version of the app, when there is one (update.go)
+	drops    map[string][]drop // each saved file's big drops (drops.go)
+	newer    *newer            // a newer version of the app, when there is one (update.go)
 }
 
 // said: the answer to a click on Get prices now or Send now, shown under its button for a few seconds.
@@ -175,6 +176,7 @@ func main() {
 			openWindow(a)
 		}
 	}()
+	go a.loadDrops()
 	a.onOpen() // an unsent save goes now, not after the hour
 	go a.watch()
 	go a.watchUpdate()

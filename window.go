@@ -43,6 +43,7 @@ type view struct {
 	Doing     map[string]bool  `json:"doing"`
 	Said      map[string]said2 `json:"said"`
 	Log       []event          `json:"log"`
+	Loot      []dropRow        `json:"loot"` // your big drops, the last 7 days
 	Version   string           `json:"version"`
 	Newer     string           `json:"newer"`     // a newer version that's out, or ""
 	NewerNote string           `json:"newerNote"` // a short line about it
@@ -92,6 +93,7 @@ func (a *app) view() view {
 	if a.newer != nil {
 		v.Newer, v.NewerNote, v.NewerLink = a.newer.Version, a.newer.Note, a.newer.URL != ""
 	}
+	v.Loot = lootRows(a.drops, time.Now())
 	v.Doing, v.Said = map[string]bool{}, map[string]said2{}
 	for k, d := range a.doing {
 		v.Doing[k] = d
@@ -153,6 +155,7 @@ func (a *app) do(action string, value string) (view, error) {
 				a.s.Wow, a.s.PriceTag = dir, ""
 				a.s.save()
 				a.s.mu.Unlock()
+				go a.loadDrops()
 			} else {
 				a.problem("That folder isn't World of Warcraft: Forever (it needs Interface and WTF in it).")
 			}

@@ -141,6 +141,7 @@ func (a *app) checkFile(path string, force bool) (said string) {
 		return // being written: next look
 	}
 	text := string(b)
+	a.keepDrops(path, text)
 	trimmed, ok := trimFile(text)
 	runs := runsPrint(trimmed)
 	if ok && !due && hurry && (runs != f.Runs || !gameRunning()) {

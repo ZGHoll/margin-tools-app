@@ -20,7 +20,7 @@ of that file Margin uses:
 **Names:** only if you turn on "Show me on the leaderboards" in the addon, the name you typed there is sent, and your full
 clears with a party of five carry the five character names and classes. It's off unless you turn it on.
 
-**Never sent:** your gold ledger, mail, settings or anything else on your PC. These parts are cut out on your PC, before
+**Never sent:** the big drops the app lists under Looted, your gold ledger, mail, settings or anything else on your PC. These parts are cut out on your PC, before
 anything is sent (`trim.go`).
 
 ## What it downloads
