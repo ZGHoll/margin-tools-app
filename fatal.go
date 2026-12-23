@@ -166,7 +166,7 @@ func stopped() {
 
 func crashText(r any) string {
 	return fmt.Sprintf("Margin Tools ran into a problem and has to close. Open it again to carry on.\n\nIf it keeps happening, "+
-		"send this to Margin on Discord:\n%.200s", fmt.Sprint(r))
+		"send this to Margin on Discord (margintools.app/discord):\n%.200s", fmt.Sprint(r))
 }
 
 const noTray = "Margin Tools couldn't put its icon by the clock, so it has to close.\n\nOpen it again in a moment. " +

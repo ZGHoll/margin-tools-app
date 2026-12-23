@@ -99,14 +99,14 @@ func TestUpdateNotice(t *testing.T) {
 	}
 }
 
-// Report a bug opens Margin's own page with the version, whatever the window asks for.
+// Report a bug opens Margin's Discord through the site, whatever the window asks for.
 func TestReportBug(t *testing.T) {
 	was, opened := openLink, ""
 	openLink = func(s string) { opened = s }
 	defer func() { openLink = was }()
 	a := newApp(t, t.TempDir())
 	a.do("bug", "https://evil.com/")
-	if want := "https://github.com/ZGHoll/Margin/issues/new?title=Windows+app+" + appVersion + "%3A+"; opened != want {
+	if want := siteURL + "/discord"; opened != want {
 		t.Errorf("opened %q, want %q", opened, want)
 	}
 }

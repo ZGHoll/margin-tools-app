@@ -85,7 +85,7 @@ func setupTray(a *app) {
 			case <-site.ClickedCh:
 				openLink(siteURL)
 			case <-bug.ClickedCh:
-				openLink(bugURL())
+				openLink(discordURL())
 			case <-pause.ClickedCh:
 				a.s.mu.Lock()
 				a.s.Paused = !a.s.Paused

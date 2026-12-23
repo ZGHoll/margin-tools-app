@@ -9,5 +9,5 @@ certificate by [SignPath Foundation](https://signpath.org). Until that's in plac
 - **Changes from anyone else** are reviewed by a committer before they're merged.
 - **Privacy policy:** [PRIVACY.md](PRIVACY.md)
 
-Think a build isn't genuine, or found a security problem? Open an issue, or tell Margin on Discord (linked from
-[margintools.app](https://margintools.app)).
+Think a build isn't genuine, or found a security problem? Open an issue, or tell Margin on Discord
+([margintools.app/discord](https://margintools.app/discord)).

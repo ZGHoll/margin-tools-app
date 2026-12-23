@@ -150,7 +150,7 @@ func (a *app) do(action string, value string) (view, error) {
 	case "site":
 		openLink(siteURL + value)
 	case "bug":
-		openLink(bugURL())
+		openLink(discordURL())
 	case "ask":
 		a.ask(true)
 	case "later":
