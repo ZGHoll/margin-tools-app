@@ -3,7 +3,7 @@
 A small tray app for [Margin Tools](https://www.curseforge.com/wow/addons/margintools), the free gold-making addon for
 WoW: Forever, and [margintools.app](https://margintools.app). It does the work outside the game:
 
-- **Fresh prices.** Every 30 minutes it checks margintools.app for a newer price file and puts it in the addon's folder.
+- **Fresh prices.** Every 10 minutes it checks margintools.app for newer prices and puts them in the addon's folder.
   The game reads it on the next `/reload`.
 - **Uploads by itself.** When the game saves your scans, nodes and dungeon runs, it sends them to Margin, so you never
   have to paste a code. Exactly what is sent, and what never is: [PRIVACY.md](PRIVACY.md).

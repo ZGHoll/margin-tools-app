@@ -1,4 +1,4 @@
-// Margin Tools app: a tray icon that puts fresh prices into the Margin Tools addon every 30 minutes and sends
+// Margin Tools app: a tray icon that keeps the Margin Tools addon's prices fresh (a check every 10 minutes) and sends
 // Margin's saved file when the game saves it, as the site's auto sync does. One small window, built when opened and
 // gone when closed. Windows only for now. See app/README.md.
 package main
@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = "0.1.8"
+const appVersion = "0.1.9"
 
 //go:embed assets/*.ico ui.html
 var files embed.FS
@@ -137,7 +137,7 @@ func (a *app) watch() {
 		for _, f := range savedFiles(wow) {
 			a.checkFile(f, force)
 		}
-		if time.Now().UnixMilli() >= next {
+		if pricesDue(next, time.Now().UnixMilli()) {
 			a.getPrices(false)
 		}
 	}

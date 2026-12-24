@@ -1,10 +1,13 @@
 package main
 
 // Fresh prices for the addon: the hourly update publishes margintools.app/addon-prices.lua, the same file as the
-// addon's Prices.lua (made by addon/prices_lua.py). The app checks it every 30 minutes (an unchanged file costs
-// one small "not modified" reply) and puts a newer one in the addon folder; the game reads it on the next /reload.
+// addon's Prices.lua (made by addon/prices_lua.py), and beside it addon-prices.txt, that file's SHA-256 (64 letters).
+// The app reads the small one every 10 minutes and downloads the prices (about 2 MB) only when the addon has others;
+// the game reads them on the next /reload.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,9 +18,35 @@ import (
 	"time"
 )
 
-const priceEvery = 30 * time.Minute
+const priceEvery = 10 * time.Minute
 
 var priceDate = regexp.MustCompile(`(?m)^  date = "(\d{4}-\d{2}-\d{2})",$`)
+
+var priceSum = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// pricesDue: the wait is over, or the clock was set back or an older version left a longer one.
+func pricesDue(next, now int64) bool { return now >= next || next-now > priceEvery.Milliseconds() }
+
+func sumOf(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+// priceStamp reads the site's addon-prices.txt: "" when there's none (or it isn't one), an error with no connection.
+func priceStamp() (string, error) {
+	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/addon-prices.txt?t=%d", siteURL, time.Now().Unix()/60), nil)
+	req.Header.Set("User-Agent", userAgent)
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 200))
+	if s := strings.TrimSpace(string(b)); err == nil && resp.StatusCode == 200 && priceSum.MatchString(s) {
+		return s, nil
+	}
+	return "", nil
+}
 
 // goodPrices: the whole file arrived and it's the addon's price file, not an error page or half a download.
 func goodPrices(b []byte) (string, error) {
@@ -70,6 +99,22 @@ func (a *app) getPrices(force bool) string {
 	}
 	a.busy(true)
 	defer a.busy(false)
+	noAnswer := fmt.Sprintf("Couldn't reach Margin for prices. Trying again in %d minutes.", int(priceEvery.Minutes()))
+	out, have := filepath.Join(addonDir(wow), "Prices.lua"), ""
+	if b, err := os.ReadFile(out); err == nil {
+		have = sumOf(b) // what the addon has now: an addon update may have put older prices back
+	}
+	stamp, err := priceStamp()
+	if err != nil {
+		return a.problem(noAnswer)
+	}
+	if stamp != "" && stamp == have {
+		a.ok()
+		return "Already up to date"
+	}
+	if stamp != "" {
+		tag = "" // the site has other prices than the addon: get them, whatever was downloaded last
+	}
 	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/addon-prices.lua?t=%d", siteURL, time.Now().Unix()/60), nil)
 	req.Header.Set("User-Agent", userAgent)
 	if tag != "" {
@@ -77,7 +122,7 @@ func (a *app) getPrices(force bool) string {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return a.problem("Couldn't reach Margin for prices. Trying again in 30 minutes.")
+		return a.problem(noAnswer)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotModified || (tag != "" && resp.Header.Get("ETag") == tag) {
@@ -89,13 +134,21 @@ func (a *app) getPrices(force bool) string {
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
-		return a.problem("The price download stopped part way. Trying again in 30 minutes.")
+		return a.problem(fmt.Sprintf("The price download stopped part way. Trying again in %d minutes.", int(priceEvery.Minutes())))
 	}
 	date, err := goodPrices(b)
 	if err != nil {
 		return a.problem("Kept your prices: " + err.Error() + ".")
 	}
-	if err := writeFile(filepath.Join(addonDir(wow), "Prices.lua"), b); err != nil {
+	if sumOf(b) == have { // (the new file isn't on every one of the site's servers yet, or there's no stamp)
+		a.s.mu.Lock()
+		a.s.PriceTag = resp.Header.Get("ETag")
+		a.s.save()
+		a.s.mu.Unlock()
+		a.ok()
+		return "Already up to date"
+	}
+	if err := writeFile(out, b); err != nil {
 		return a.problem("Couldn't write Prices.lua in the addon folder: " + err.Error())
 	}
 	a.s.mu.Lock()

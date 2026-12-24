@@ -45,6 +45,8 @@ type fake struct {
 	status  atomic.Int32
 	prices  atomic.Value
 	gets    atomic.Int32
+	stamp   atomic.Value // addon-prices.txt ("" = the site has none)
+	stamps  atomic.Int32
 }
 
 func newFake(t *testing.T) *fake {
@@ -65,6 +67,9 @@ func newFake(t *testing.T) *fake {
 			} else {
 				io.WriteString(w, `{"ok":false,"error":"Nothing to send yet."}`)
 			}
+		case r.URL.Path == "/addon-prices.txt" && f.stamp.Load() != nil:
+			f.stamps.Add(1)
+			io.WriteString(w, f.stamp.Load().(string))
 		case r.URL.Path == "/addon-prices.lua":
 			f.gets.Add(1)
 			body := f.prices.Load().(string)
@@ -212,6 +217,78 @@ func TestPrices(t *testing.T) {
 	a.getPrices(true)
 	if b, _ := os.ReadFile(out); string(b) != "-- 1.8\n" {
 		t.Errorf("wrote 1.9 prices into a 1.8 addon")
+	}
+}
+
+// The small stamp file (0.1.9): the prices are downloaded only when the addon has other ones.
+func TestPriceStamp(t *testing.T) {
+	f := newFake(t)
+	wow, _ := fakeWow(t)
+	a := newApp(t, wow)
+	out := filepath.Join(addonDir(wow), "Prices.lua")
+	put := func(body string) { f.prices.Store(body); f.stamp.Store(sumOf([]byte(body)) + "\n") }
+	step := func(what, want string, gets int32) {
+		t.Helper()
+		before := f.gets.Load()
+		if s := a.getPrices(false); !strings.HasPrefix(s, want) || f.gets.Load()-before != gets {
+			t.Errorf("%s: %q, %d downloads (want %q, %d)", what, s, f.gets.Load()-before, want, gets)
+		}
+	}
+	has := func(body string) {
+		t.Helper()
+		if b, _ := os.ReadFile(out); string(b) != body {
+			t.Errorf("the addon has other prices: %.60q", b)
+		}
+	}
+	today := time.Now().UTC().Format("2006-01-02")
+	one, two := priceFile(today, 200*1024), priceFile(today, 201*1024)
+	put(one)
+	step("the first prices", "Updated", 1)
+	has(one)
+	notes := len(a.s.Log)
+	step("unchanged", "Already", 0)
+	a.s.PriceTag = `"another server's tag"`
+	step("unchanged, whatever the tag says", "Already", 0)
+	if len(a.s.Log) != notes {
+		t.Errorf("unchanged prices were noted as an update")
+	}
+	put(two)
+	step("new prices", "Updated", 1)
+	has(two)
+	os.WriteFile(out, []byte("-- an addon update's older prices\n"), 0o644)
+	step("an addon update put older ones back", "Updated", 1)
+	has(two)
+	// the stamp is new, the prices behind it still the old ones (the site's servers change over one by one)
+	f.stamp.Store(sumOf([]byte(one)))
+	step("half changed over", "Already", 1)
+	has(two)
+	f.prices.Store(one)
+	step("changed over", "Updated", 1)
+	has(one)
+	// no usable stamp: the old way, by the file's tag
+	for _, s := range []string{"", "<html>sign in to the wifi</html>", strings.Repeat("g", 64)} {
+		f.stamp.Store(s)
+		step("a stamp that isn't one", "Already", 1)
+	}
+	has(one)
+	f.stamp.Store(sumOf([]byte(two)))
+	f.prices.Store("<html>404</html>")
+	step("a stamp with a bad file", "Kept your prices", 1)
+	has(one)
+	f.srv.Close()
+	step("no connection", "Couldn't reach Margin for prices. Trying again in 10 minutes.", 0)
+	has(one)
+}
+
+func TestPricesDue(t *testing.T) {
+	now, min := time.Now().UnixMilli(), int64(60000)
+	for _, c := range []struct {
+		next int64
+		want bool
+	}{{0, true}, {now, true}, {now + 1, false}, {now + 10*min, false}, {now + 25*min, true}, {now - min, true}} {
+		if pricesDue(c.next, now) != c.want {
+			t.Errorf("next in %d ms: %v", c.next-now, !c.want)
+		}
 	}
 }
 
