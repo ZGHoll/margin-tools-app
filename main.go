@@ -27,9 +27,12 @@ type app struct {
 	kick     chan bool // a "look now" for the watcher (true: send now)
 	doing    map[string]bool
 	said     map[string]said
-	drops    map[string][]drop // each saved file's big drops (drops.go)
-	newer    *newer            // a newer version of the app, when there is one (update.go)
-	asking   bool              // the update prompt shows (selfupdate.go)
+	drops    map[string][]drop                         // each saved file's big drops (drops.go)
+	cds      map[string]map[string]map[string]cooldown // each saved file's cooldowns (cooldowns.go)
+	cdSaved  map[string]int64                          // when each saved file was written
+	cdsRead  bool                                      // every file has been read once
+	newer    *newer                                    // a newer version of the app, when there is one (update.go)
+	asking   bool                                      // the update prompt shows (selfupdate.go)
 	upd      updating
 }
 
@@ -137,6 +140,7 @@ func (a *app) watch() {
 		for _, f := range savedFiles(wow) {
 			a.checkFile(f, force)
 		}
+		a.shareCooldowns(wow)
 		if pricesDue(next, time.Now().UnixMilli()) {
 			a.getPrices(false)
 		}

@@ -177,12 +177,17 @@ func (a *app) loadDrops() {
 	wow := a.s.Wow
 	a.s.mu.Unlock()
 	a.mu.Lock()
-	a.drops = nil
+	a.drops, a.cds, a.cdSaved, a.cdsRead = nil, nil, nil, false
 	a.mu.Unlock()
 	for _, f := range savedFiles(wow) {
 		if b, err := os.ReadFile(f); err == nil {
 			a.keepDrops(f, string(b))
+			a.keepCooldowns(f, string(b))
 		}
 	}
+	a.mu.Lock()
+	a.cdsRead = true
+	a.mu.Unlock()
+	a.shareCooldowns(wow)
 	a.changed()
 }
