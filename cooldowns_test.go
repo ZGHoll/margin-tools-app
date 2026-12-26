@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const cdsFile = `MarginScannerDB = {
@@ -77,7 +78,7 @@ func TestAccountsLua(t *testing.T) {
 }
 
 // Two accounts: Accounts.lua appears in the addon folder with the second account's characters, and isn't rewritten
-// while nothing changed. One account: no file.
+// while nothing changed. One account left: only that one is in it.
 func TestShareCooldowns(t *testing.T) {
 	wow, saved := fakeWow(t)
 	other := filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(saved))), "ZZZ", "SavedVariables", "MarginScanner.lua")
@@ -112,5 +113,65 @@ func TestShareCooldowns(t *testing.T) {
 	a.shareCooldowns(wow)
 	if b4, _ := os.ReadFile(out); !strings.Contains(string(b4), "Thornwick") {
 		t.Errorf("not read again:\n%s", b4)
+	}
+}
+
+// Before Start is clicked the app only looks: nothing is written into the addon's folder (12/26/2026).
+func TestNoCooldownsBeforeStart(t *testing.T) {
+	wow, saved := fakeWow(t)
+	os.WriteFile(saved, []byte(cdsFile), 0o644)
+	a := newApp(t, wow)
+	a.s.Started = false
+	a.loadDrops()
+	out := filepath.Join(addonDir(wow), "Accounts.lua")
+	if _, err := os.Stat(out); err == nil {
+		t.Fatal("written before Start")
+	}
+	a.s.Started = true
+	a.shareCooldowns(wow)
+	if b, _ := os.ReadFile(out); !strings.Contains(string(b), "Thornwick") {
+		t.Errorf("not written after Start:\n%s", b)
+	}
+}
+
+// "Couldn't write Accounts.lua" goes away once the file is right, whoever got it there.
+func TestCooldownProblemClears(t *testing.T) {
+	wow, saved := fakeWow(t)
+	os.WriteFile(saved, []byte(cdsFile), 0o644)
+	a := newApp(t, wow)
+	a.loadDrops()
+	a.s.Problem = "Couldn't write Accounts.lua in the addon folder: in use"
+	a.shareCooldowns(wow)
+	if a.s.Problem != "" {
+		t.Errorf("still says %q", a.s.Problem)
+	}
+	a.s.Problem = "Couldn't reach Margin to send your file. Trying again in 10 minutes."
+	a.shareCooldowns(wow)
+	if a.s.Problem == "" {
+		t.Error("took another problem away")
+	}
+}
+
+// The cooldowns are written before the file goes up: a slow upload mustn't hold them back.
+func TestCooldownsBeforeUpload(t *testing.T) {
+	f := newFake(t)
+	wow, saved := fakeWow(t)
+	a := newApp(t, wow)
+	a.loadDrops()
+	b, _ := os.ReadFile(saved)
+	text := strings.Replace(string(b), `["gold"] = {`, `["gold"] = {
+["cds"] = { ["Thornwick-"] = { ["mooncloth"] = { ["name"] = "Mooncloth", ["readyAt"] = 1800000000 } } },`, 1)
+	if !strings.Contains(text, "Thornwick-") {
+		t.Fatal("the test file has no gold table")
+	}
+	os.WriteFile(saved, []byte(text), 0o644)
+	old := time.Now().Add(-time.Minute)
+	os.Chtimes(saved, old, old)
+	a.checkFile(saved, false)
+	if f.uploads.Load() != 1 {
+		t.Fatalf("uploads = %d", f.uploads.Load())
+	}
+	if got, _ := os.ReadFile(filepath.Join(addonDir(wow), "Accounts.lua")); !strings.Contains(string(got), "Thornwick-") {
+		t.Errorf("not written with the save itself:\n%s", got)
 	}
 }

@@ -186,11 +186,19 @@ func (a *app) keepCooldowns(path, text string) {
 	a.mu.Unlock()
 }
 
+const cantShare = "Couldn't write Accounts.lua in the addon folder: "
+
 // shareCooldowns writes Accounts.lua when what it should say differs from what's there: after a save, and after an
-// addon update took the file away. Nothing before every file
-// has been read once. The addon ships an empty one (from 2.0.5): the game only loads files that were there when it
-// started, so the app only ever changes what's in it and a /reload then reads it.
+// addon update took the file away. Nothing before Start is clicked the first time, or before every file has been read
+// once. The addon ships an empty one (from 2.0.5): the game only loads files that were there when it started, so the
+// app only ever changes what's in it and a /reload then reads it.
 func (a *app) shareCooldowns(wow string) {
+	a.s.mu.Lock()
+	started := a.s.Started
+	a.s.mu.Unlock()
+	if !started {
+		return
+	}
 	files := savedFiles(wow)
 	dir := addonDir(wow)
 	if addonVersion(wow) == "" {
@@ -217,22 +225,22 @@ func (a *app) shareCooldowns(wow string) {
 	a.mu.Lock()
 	text := accountsLua(files, a.cds, a.cdSaved, a.cdIDs)
 	a.mu.Unlock()
-	if have, err := os.ReadFile(out); err == nil && string(have) == text {
-		return
-	}
-	const cant = "Couldn't write Accounts.lua in the addon folder: "
-	if err := writeFile(out, []byte(text)); err != nil {
-		a.s.mu.Lock()
-		said := strings.HasPrefix(a.s.Problem, cant)
-		a.s.mu.Unlock()
-		if !said { // (tried again every 5 seconds: said once)
-			a.problem(cant + err.Error())
+	if have, err := os.ReadFile(out); err != nil || string(have) != text {
+		if err := writeFile(out, []byte(text)); err != nil {
+			a.s.mu.Lock()
+			said := strings.HasPrefix(a.s.Problem, cantShare)
+			a.s.mu.Unlock()
+			if !said { // (tried again every 5 seconds: said once)
+				a.problem(cantShare + err.Error())
+			}
+			return
 		}
-		return
 	}
+	// it's right now: written here, or it already was (a retry, the start-up read)
 	a.s.mu.Lock()
-	if strings.HasPrefix(a.s.Problem, cant) {
-		a.s.Problem = ""
-	}
+	said := strings.HasPrefix(a.s.Problem, cantShare)
 	a.s.mu.Unlock()
+	if said {
+		a.ok()
+	}
 }

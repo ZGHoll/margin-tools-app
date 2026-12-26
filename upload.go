@@ -121,7 +121,7 @@ func (a *app) checkFile(path string, force bool) (said string) {
 	f := a.s.file(path)
 	fresh := mt != f.Read
 	due := mt != f.Sent && (force || now.UnixMilli() >= f.TryAt)
-	uploads := a.s.Uploads && !a.s.Paused
+	uploads, wow := a.s.Uploads && !a.s.Paused, a.s.Wow
 	// (12/20/2026) Two saves don't wait out the hour: the last one before the game closes (a logout or quitting), and
 	// one with a dungeon run not sent yet (checked below, once the file is read).
 	hurry := mt != f.Sent && uploads && now.UnixMilli() >= f.Wait
@@ -143,6 +143,7 @@ func (a *app) checkFile(path string, force bool) (said string) {
 	text := string(b)
 	a.keepDrops(path, text)
 	a.keepCooldowns(path, text)
+	a.shareCooldowns(wow) // now, not after the upload below: that can take a minute on a bad connection
 	trimmed, ok := trimFile(text)
 	runs := runsPrint(trimmed)
 	if ok && !due && hurry && (runs != f.Runs || !gameRunning()) {
