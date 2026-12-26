@@ -157,9 +157,13 @@ func (a *app) keepCooldowns(path, text string) {
 	a.mu.Unlock()
 }
 
+// noAccounts is the file as the addon ships it (from 2.0.5), word for word. The game only loads files that were there
+// when it started, so the addon ships one and the app only ever changes what's in it: a /reload then reads it.
+const noAccounts = "-- Written by the Margin Tools app: cooldowns on this PC's other WoW accounts. Rewritten when they change.\nMarginAccounts = { v = 1, list = {} }\n"
+
 // shareCooldowns writes Accounts.lua when what it should say differs from what's there: after a save, and after an
-// addon update took the file away. Nothing with a single account (there's no other to show), or before every file
-// has been read once.
+// addon update took the file away. Nothing before every file
+// has been read once. With one account it's the empty file the addon ships.
 func (a *app) shareCooldowns(wow string) {
 	files := savedFiles(wow)
 	dir := addonDir(wow)
@@ -167,18 +171,15 @@ func (a *app) shareCooldowns(wow string) {
 		return
 	}
 	out := filepath.Join(dir, "Accounts.lua")
-	if len(files) < 2 {
-		if _, err := os.Stat(out); err == nil {
-			os.Remove(out) // an account folder went away: no stale characters left behind
-		}
-		return
-	}
 	a.mu.Lock()
 	if !a.cdsRead {
 		a.mu.Unlock()
 		return
 	}
-	text := accountsLua(files, a.cds, a.cdSaved)
+	text := noAccounts // one account: none to show, and no stale characters left from a folder that went away
+	if len(files) >= 2 {
+		text = accountsLua(files, a.cds, a.cdSaved)
+	}
 	a.mu.Unlock()
 	if have, err := os.ReadFile(out); err == nil && string(have) == text {
 		return

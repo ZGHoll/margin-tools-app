@@ -99,7 +99,7 @@ func TestShareCooldowns(t *testing.T) {
 	}
 	os.RemoveAll(filepath.Dir(filepath.Dir(other)))
 	a.loadDrops()
-	if _, err := os.Stat(out); err == nil {
-		t.Error("left behind with one account")
+	if b3, _ := os.ReadFile(out); string(b3) != noAccounts {
+		t.Errorf("one account: not the empty file, but\n%s", b3)
 	}
 }
