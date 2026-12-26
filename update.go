@@ -19,7 +19,7 @@ import (
 
 const (
 	updateEvery = 6 * time.Hour
-	updateLook  = time.Minute // is the game closed yet?
+	updateLook  = time.Minute      // is the game closed yet?
 	updateRetry = 15 * time.Minute // no connection (often so right after Windows starts)
 	updateMax   = 4 * 1024
 )
