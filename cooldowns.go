@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -84,6 +85,29 @@ func readCooldowns(text string) map[string]map[string]cooldown {
 	return out
 }
 
+var accountID = regexp.MustCompile(`^[a-z0-9]{8,32}$`)
+
+// readAccountID: the made-up id the addon (2.0.6) gives each account's data (gold.acctId), so it can tell its own entry
+// from another account's even when characters share a name; "" from older ones.
+func readAccountID(text string) string {
+	loc := dbStart.FindStringIndex(text)
+	if loc == nil {
+		return ""
+	}
+	at := inTable(text, loc[1]-1, "gold")
+	if at < 0 {
+		return ""
+	}
+	for _, e := range entries(text, at) {
+		if e.key == "acctId" {
+			if id := luaString(strings.TrimSpace(text[e.at:e.end])); accountID.MatchString(id) {
+				return id
+			}
+		}
+	}
+	return ""
+}
+
 // luaQuote: s as a Lua string WoW reads back as written (letters past ASCII stay as they are).
 func luaQuote(s string) string {
 	var b strings.Builder
@@ -115,13 +139,18 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // accountsLua: the file the addon reads. files is every account's saved file, in order; cds and saved are by file.
 // The same cooldowns always make the same file, so it's only written again when something changed.
-func accountsLua(files []string, cds map[string]map[string]map[string]cooldown, saved map[string]int64) string {
+func accountsLua(files []string, cds map[string]map[string]map[string]cooldown, saved map[string]int64, ids map[string]string) string {
 	var b strings.Builder
 	b.WriteString("-- Written by the Margin Tools app: cooldowns on this PC's other WoW accounts. Rewritten when they change.\n")
-	b.WriteString("MarginAccounts = { v = 1, list = {\n")
+	// (app and files: so the addon can say what's missing when there's nothing to show, /margin cd check)
+	fmt.Fprintf(&b, "MarginAccounts = { v = 1, app = %s, files = %d, list = {\n", luaQuote(appVersion), len(files))
 	for i, f := range files {
 		chars := cds[f]
-		fmt.Fprintf(&b, "  { n = %d, saved = %d, cds = {\n", i+1, saved[f])
+		id := ""
+		if ids[f] != "" {
+			id = " id = " + luaQuote(ids[f]) + ","
+		}
+		fmt.Fprintf(&b, "  { n = %d,%s saved = %d, cds = {\n", i+1, id, saved[f])
 		for _, who := range sortedKeys(chars) {
 			fmt.Fprintf(&b, "    [%s] = {\n", luaQuote(who))
 			rows := chars[who]
@@ -144,26 +173,23 @@ func accountsLua(files []string, cds map[string]map[string]map[string]cooldown, 
 }
 
 func (a *app) keepCooldowns(path, text string) {
-	c := readCooldowns(text)
+	c, id := readCooldowns(text), readAccountID(text)
 	var at int64
 	if st, err := os.Stat(path); err == nil {
 		at = st.ModTime().Unix()
 	}
 	a.mu.Lock()
 	if a.cds == nil {
-		a.cds, a.cdSaved = map[string]map[string]map[string]cooldown{}, map[string]int64{}
+		a.cds, a.cdSaved, a.cdIDs = map[string]map[string]map[string]cooldown{}, map[string]int64{}, map[string]string{}
 	}
-	a.cds[path], a.cdSaved[path] = c, at
+	a.cds[path], a.cdSaved[path], a.cdIDs[path] = c, at, id
 	a.mu.Unlock()
 }
 
-// noAccounts is the file as the addon ships it (from 2.0.5), word for word. The game only loads files that were there
-// when it started, so the addon ships one and the app only ever changes what's in it: a /reload then reads it.
-const noAccounts = "-- Written by the Margin Tools app: cooldowns on this PC's other WoW accounts. Rewritten when they change.\nMarginAccounts = { v = 1, list = {} }\n"
-
 // shareCooldowns writes Accounts.lua when what it should say differs from what's there: after a save, and after an
 // addon update took the file away. Nothing before every file
-// has been read once. With one account it's the empty file the addon ships.
+// has been read once. The addon ships an empty one (from 2.0.5): the game only loads files that were there when it
+// started, so the app only ever changes what's in it and a /reload then reads it.
 func (a *app) shareCooldowns(wow string) {
 	files := savedFiles(wow)
 	dir := addonDir(wow)
@@ -176,13 +202,37 @@ func (a *app) shareCooldowns(wow string) {
 		a.mu.Unlock()
 		return
 	}
-	text := noAccounts // one account: none to show, and no stale characters left from a folder that went away
-	if len(files) >= 2 {
-		text = accountsLua(files, a.cds, a.cdSaved)
+	var missed []string // one that couldn't be read when the app started: tried again here, or its characters would stay away
+	for _, f := range files {
+		if _, ok := a.cds[f]; !ok {
+			missed = append(missed, f)
+		}
 	}
+	a.mu.Unlock()
+	for _, f := range missed {
+		if b, err := os.ReadFile(f); err == nil {
+			a.keepCooldowns(f, string(b))
+		}
+	}
+	a.mu.Lock()
+	text := accountsLua(files, a.cds, a.cdSaved, a.cdIDs)
 	a.mu.Unlock()
 	if have, err := os.ReadFile(out); err == nil && string(have) == text {
 		return
 	}
-	writeFile(out, []byte(text))
+	const cant = "Couldn't write Accounts.lua in the addon folder: "
+	if err := writeFile(out, []byte(text)); err != nil {
+		a.s.mu.Lock()
+		said := strings.HasPrefix(a.s.Problem, cant)
+		a.s.mu.Unlock()
+		if !said { // (tried again every 5 seconds: said once)
+			a.problem(cant + err.Error())
+		}
+		return
+	}
+	a.s.mu.Lock()
+	if strings.HasPrefix(a.s.Problem, cant) {
+		a.s.Problem = ""
+	}
+	a.s.mu.Unlock()
 }

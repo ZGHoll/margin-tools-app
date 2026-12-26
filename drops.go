@@ -177,7 +177,7 @@ func (a *app) loadDrops() {
 	wow := a.s.Wow
 	a.s.mu.Unlock()
 	a.mu.Lock()
-	a.drops, a.cds, a.cdSaved, a.cdsRead = nil, nil, nil, false
+	a.drops, a.cds, a.cdSaved, a.cdIDs, a.cdsRead = nil, nil, nil, nil, false
 	a.mu.Unlock()
 	for _, f := range savedFiles(wow) {
 		if b, err := os.ReadFile(f); err == nil {

@@ -19,6 +19,7 @@ import (
 
 const (
 	updateEvery = 6 * time.Hour
+	updateLook  = time.Minute // is the game closed yet?
 	updateRetry = 15 * time.Minute // no connection (often so right after Windows starts)
 	updateMax   = 4 * 1024
 )
@@ -134,16 +135,25 @@ func fetchUpdate() ([]byte, error) {
 
 func (a *app) watchUpdate() {
 	defer stopped()
-	asked := false
+	var next time.Time
+	offered := "" // the version already asked about since Margin started
 	for {
-		wait := updateEvery
-		if a.checkUpdate() != nil {
-			wait = updateRetry
-		} else if !asked {
-			asked = true
+		if now := time.Now(); now.After(next) {
+			next = now.Add(updateEvery)
+			if a.checkUpdate() != nil {
+				next = now.Add(updateRetry)
+			}
+		}
+		// A version that comes out while Margin runs is asked about too, and one found while the game was open is asked
+		// about once it's closed (12/26/2026: it only ever asked right after a start, so a Margin left on never did).
+		a.mu.Lock()
+		n := a.newer
+		a.mu.Unlock()
+		if n != nil && n.Version != offered && !gameRunning() {
+			offered = n.Version
 			a.offerUpdate(func() { openWindow(a) })
 		}
-		time.Sleep(wait)
+		time.Sleep(updateLook)
 	}
 }
 

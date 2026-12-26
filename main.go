@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const appVersion = "0.2.0"
+const appVersion = "0.2.1"
 
 //go:embed assets/*.ico ui.html
 var files embed.FS
@@ -30,6 +30,7 @@ type app struct {
 	drops    map[string][]drop                         // each saved file's big drops (drops.go)
 	cds      map[string]map[string]map[string]cooldown // each saved file's cooldowns (cooldowns.go)
 	cdSaved  map[string]int64                          // when each saved file was written
+	cdIDs    map[string]string                         // each saved file's own id (readAccountID)
 	cdsRead  bool                                      // every file has been read once
 	newer    *newer                                    // a newer version of the app, when there is one (update.go)
 	asking   bool                                      // the update prompt shows (selfupdate.go)

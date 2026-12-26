@@ -9,6 +9,7 @@ import (
 
 const cdsFile = `MarginScannerDB = {
 ["gold"] = {
+["acctId"] = "k3j9x0a1b2c3",
 ["cds"] = {
 ["Thornwick Vale-Forever"] = {
 ["mooncloth"] = {
@@ -54,10 +55,11 @@ func TestReadCooldowns(t *testing.T) {
 func TestAccountsLua(t *testing.T) {
 	files := []string{"a", "b"}
 	cds := map[string]map[string]map[string]cooldown{"b": readCooldowns(cdsFile)}
-	got := accountsLua(files, cds, map[string]int64{"a": 10, "b": 20})
+	got := accountsLua(files, cds, map[string]int64{"a": 10, "b": 20}, map[string]string{"b": readAccountID(cdsFile)})
 	for _, want := range []string{
 		"{ n = 1, saved = 10, cds = {\n  } },",
-		"{ n = 2, saved = 20, cds = {",
+		`{ n = 2, id = "k3j9x0a1b2c3", saved = 20, cds = {`,
+		`app = "` + appVersion + `", files = 2,`,
 		`["Ep` + "\u00e9" + `e \"Q\"-Forever"] = {`,
 		`["mooncloth"] = { name = "Mooncloth", readyAt = 1800000000, icon = 132904 },`,
 		`icon = "Interface\\Icons\\INV_Egg_05" },`,
@@ -69,7 +71,7 @@ func TestAccountsLua(t *testing.T) {
 	if strings.Contains(got, "ledger") || strings.Contains(got, "123456") || strings.Contains(got, "Wrong place") {
 		t.Error("more than cooldowns went in")
 	}
-	if accountsLua(files, cds, map[string]int64{"a": 10, "b": 20}) != got {
+	if accountsLua(files, cds, map[string]int64{"a": 10, "b": 20}, map[string]string{"b": readAccountID(cdsFile)}) != got {
 		t.Error("the same cooldowns made another file")
 	}
 }
@@ -99,7 +101,16 @@ func TestShareCooldowns(t *testing.T) {
 	}
 	os.RemoveAll(filepath.Dir(filepath.Dir(other)))
 	a.loadDrops()
-	if b3, _ := os.ReadFile(out); string(b3) != noAccounts {
-		t.Errorf("one account: not the empty file, but\n%s", b3)
+	if b3, _ := os.ReadFile(out); strings.Contains(string(b3), "Thornwick") || !strings.Contains(string(b3), "files = 1,") {
+		t.Errorf("one account left:\n%s", b3)
+	}
+	// a file that couldn't be read at the start is read the next time round
+	a.mu.Lock()
+	a.cds, a.cdSaved, a.cdIDs = nil, nil, nil
+	a.mu.Unlock()
+	os.WriteFile(saved, []byte(cdsFile), 0o644)
+	a.shareCooldowns(wow)
+	if b4, _ := os.ReadFile(out); !strings.Contains(string(b4), "Thornwick") {
+		t.Errorf("not read again:\n%s", b4)
 	}
 }
