@@ -3,8 +3,8 @@
 A small tray app for [Margin Tools](https://www.curseforge.com/wow/addons/margintools), the free gold-making addon for
 WoW: Forever, and [margintools.app](https://margintools.app). It does the work outside the game:
 
-- **Fresh prices.** Every 10 minutes it checks margintools.app for newer prices and puts them in the addon's folder.
-  The game reads it on the next `/reload`.
+- **Fresh prices.** Every 10 minutes it checks margintools.app for newer prices and puts them in the addon's folder,
+  Europe's when you play there. The game reads it on the next `/reload`.
 - **Uploads by itself.** When the game saves your scans, nodes and dungeon runs, it sends them to Margin, so you never
   have to paste a code. Exactly what is sent, and what never is: [PRIVACY.md](PRIVACY.md).
 - **Out of the way.** One icon by the clock and one small window.
@@ -31,8 +31,8 @@ The addon keeps working without the app.
 
 ## What it touches on your PC
 
-It reads the addon's own saved file (`MarginScanner.lua`) and writes the addon's `Prices.lua`, plus its own settings in the
-folders above. It also writes the addon's `Accounts.lua`: each WoW account's profession
+It reads the addon's own saved file (`MarginScanner.lua`) and writes the addon's `Prices.lua` (`PricesEU.lua` if you play in
+Europe: it reads the region from the game's `WTF\Config.wtf`, nothing else in there), plus its own settings in the folders above. It also writes the addon's `Accounts.lua`: each WoW account's profession
 cooldowns (character, cooldown, when it's ready), so every account's Margin Tools can show the others' (`cooldowns.go`). With Start with Windows on, it also has a line in your user's startup list. Nothing else. When a
 new version is out it asks, and downloads nothing until you click Update. The update comes from this project's own releases,
 has to match the SHA-256 on margintools.app, and is taken back if the new version doesn't start (`selfupdate.go`).

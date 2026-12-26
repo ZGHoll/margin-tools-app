@@ -47,6 +47,8 @@ type fake struct {
 	gets    atomic.Int32
 	stamp   atomic.Value // addon-prices.txt ("" = the site has none)
 	stamps  atomic.Int32
+	europe  atomic.Value // eu/addon-prices.lua (its stamp is made from it)
+	euGets  atomic.Int32
 }
 
 func newFake(t *testing.T) *fake {
@@ -70,6 +72,15 @@ func newFake(t *testing.T) *fake {
 		case r.URL.Path == "/addon-prices.txt" && f.stamp.Load() != nil:
 			f.stamps.Add(1)
 			io.WriteString(w, f.stamp.Load().(string))
+		case strings.HasPrefix(r.URL.Path, "/eu/addon-prices"):
+			body, _ := f.europe.Load().(string)
+			if f.euGets.Add(1); body == "" {
+				http.NotFound(w, r)
+			} else if strings.HasSuffix(r.URL.Path, ".txt") {
+				io.WriteString(w, sumOf([]byte(body)))
+			} else {
+				io.WriteString(w, body)
+			}
 		case r.URL.Path == "/addon-prices.lua":
 			f.gets.Add(1)
 			body := f.prices.Load().(string)
@@ -217,6 +228,66 @@ func TestPrices(t *testing.T) {
 	a.getPrices(true)
 	if b, _ := os.ReadFile(out); string(b) != "-- 1.8\n" {
 		t.Errorf("wrote 1.9 prices into a 1.8 addon")
+	}
+}
+
+// Europe (12/26/2026): a European game gets Europe's prices, in the addon's own file for them; every other game is as before.
+func TestPricesEurope(t *testing.T) {
+	f := newFake(t)
+	wow, _ := fakeWow(t)
+	a := newApp(t, wow)
+	us, eu := filepath.Join(addonDir(wow), "Prices.lua"), filepath.Join(addonDir(wow), "PricesEU.lua")
+	config := func(portal string) {
+		os.WriteFile(filepath.Join(wow, "WTF", "Config.wtf"), []byte("SET locale \"enGB\"\r\nSET portal \""+portal+"\"\r\nSET realmName \"\"\r\n"), 0o644)
+	}
+	read := func(p string) string { b, _ := os.ReadFile(p); return string(b) }
+	today := time.Now().UTC().Format("2006-01-02")
+	theirs := strings.Replace(priceFile(today, 200*1024), "MarginPrices = {", "if not (MarginUI and MarginUI.region and "+onlyEurope+"\nMarginPrices = {", 1)
+	f.europe.Store(theirs)
+	ours := f.prices.Load().(string)
+	f.stamp.Store(sumOf([]byte(ours)))
+
+	config("EU") // an addon before 2.0.8 has nowhere to put them: the US ones, as before
+	a.getPrices(false)
+	if _, err := os.Stat(eu); err == nil || read(us) != ours || f.euGets.Load() != 0 {
+		t.Fatalf("an older addon got Europe's prices")
+	}
+	os.WriteFile(us, []byte("-- the release's\n"), 0o644)
+	os.WriteFile(eu, []byte("-- the release's, for Europe\n"), 0o644)
+	if s := a.getPrices(false); !strings.HasPrefix(s, "Updated") || read(eu) != theirs || read(us) != "-- the release's\n" {
+		t.Fatalf("a European game: %q", s)
+	}
+	n := f.euGets.Load()
+	if s := a.getPrices(false); !strings.HasPrefix(s, "Already") || f.euGets.Load() != n+1 {
+		t.Errorf("unchanged: %q, %d requests", s, f.euGets.Load()-n)
+	}
+	// never a file for the other side: the US one there, or Europe's without its line
+	for _, bad := range []string{ours, "<html>404</html>"} {
+		f.europe.Store(bad)
+		if s := a.getPrices(true); !strings.HasPrefix(s, "Kept your prices") || read(eu) != theirs {
+			t.Errorf("a wrong file: %q", s)
+		}
+	}
+	f.europe.Store("")
+	if a.getPrices(true); read(eu) != theirs || a.s.Problem == "" {
+		t.Errorf("no file on the site: %q", a.s.Problem)
+	}
+	// moved to the US (or anywhere else): the US file, and Europe's is left as it is
+	for _, portal := range []string{"US", "KR", ""} {
+		os.WriteFile(us, []byte("-- old\n"), 0o644)
+		config(portal)
+		if s := a.getPrices(false); !strings.HasPrefix(s, "Updated") || read(us) != ours || read(eu) != theirs || a.s.Problem != "" {
+			t.Errorf("portal %q: %q", portal, s)
+		}
+	}
+	f.prices.Store(theirs)
+	f.stamp.Store(sumOf([]byte(theirs)))
+	if s := a.getPrices(true); !strings.HasPrefix(s, "Kept your prices") || read(us) != ours {
+		t.Errorf("Europe's file at the US address: %q", s)
+	}
+	os.Remove(filepath.Join(wow, "WTF", "Config.wtf"))
+	if dir, name := priceFiles(wow); dir != "" || name != "Prices.lua" {
+		t.Errorf("no settings file: %q %q", dir, name)
 	}
 }
 

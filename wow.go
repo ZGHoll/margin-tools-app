@@ -1,7 +1,7 @@
 package main
 
 // Finding World of Warcraft: Forever and Margin's files in it. Only Margin's own saved file and its addon folder are
-// ever read or written.
+// ever read or written, and one line of WTF\Config.wtf read: the region it plays in (prices.go).
 
 import (
 	"fmt"

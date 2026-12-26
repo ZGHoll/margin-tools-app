@@ -3,9 +3,11 @@ package main
 // Fresh prices for the addon: the hourly update publishes margintools.app/addon-prices.lua, the same file as the
 // addon's Prices.lua (made by addon/prices_lua.py), and beside it addon-prices.txt, that file's SHA-256 (64 letters).
 // The app reads the small one every 10 minutes and downloads the prices (about 2 MB) only when the addon has others;
-// the game reads them on the next /reload.
+// the game reads them on the next /reload. Europe has its own auction houses and its own two files, under eu/: a European
+// game gets those, as the addon's PricesEU.lua.
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -32,9 +34,25 @@ func sumOf(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
+var portalEU = regexp.MustCompile(`(?mi)^[ \t]*SET[ \t]+portal[ \t]+"EU"`)
+
+// The line at the top of Europe's file that leaves it alone in any other game (addon/prices_lua.py writes it).
+const onlyEurope = `MarginUI.region() == "eu") then return end`
+
+// priceFiles: where this game's prices are on the site, and the addon's file they go in. European with an addon that
+// has a file for it (Margin Tools 2.0.8); the game's own settings say where it plays (WTF\Config.wtf, "portal").
+func priceFiles(wow string) (dir, name string) {
+	if b, err := os.ReadFile(filepath.Join(wow, "WTF", "Config.wtf")); err == nil && portalEU.Match(b) {
+		if _, err := os.Stat(filepath.Join(addonDir(wow), "PricesEU.lua")); err == nil {
+			return "/eu", "PricesEU.lua"
+		}
+	}
+	return "", "Prices.lua"
+}
+
 // priceStamp reads the site's addon-prices.txt: "" when there's none (or it isn't one), an error with no connection.
-func priceStamp() (string, error) {
-	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/addon-prices.txt?t=%d", siteURL, time.Now().Unix()/60), nil)
+func priceStamp(dir string) (string, error) {
+	req, _ := http.NewRequest("GET", fmt.Sprintf("%s%s/addon-prices.txt?t=%d", siteURL, dir, time.Now().Unix()/60), nil)
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := client.Do(req)
 	if err != nil {
@@ -100,11 +118,12 @@ func (a *app) getPrices(force bool) string {
 	a.busy(true)
 	defer a.busy(false)
 	noAnswer := fmt.Sprintf("Couldn't reach Margin for prices. Trying again in %d minutes.", int(priceEvery.Minutes()))
-	out, have := filepath.Join(addonDir(wow), "Prices.lua"), ""
+	dir, name := priceFiles(wow)
+	out, have := filepath.Join(addonDir(wow), name), ""
 	if b, err := os.ReadFile(out); err == nil {
 		have = sumOf(b) // what the addon has now: an addon update may have put older prices back
 	}
-	stamp, err := priceStamp()
+	stamp, err := priceStamp(dir)
 	if err != nil {
 		return a.problem(noAnswer)
 	}
@@ -115,7 +134,7 @@ func (a *app) getPrices(force bool) string {
 	if stamp != "" {
 		tag = "" // the site has other prices than the addon: get them, whatever was downloaded last
 	}
-	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/addon-prices.lua?t=%d", siteURL, time.Now().Unix()/60), nil)
+	req, _ := http.NewRequest("GET", fmt.Sprintf("%s%s/addon-prices.lua?t=%d", siteURL, dir, time.Now().Unix()/60), nil)
 	req.Header.Set("User-Agent", userAgent)
 	if tag != "" {
 		req.Header.Set("If-None-Match", tag) // (Get prices now too: an unchanged file isn't downloaded again)
@@ -137,6 +156,9 @@ func (a *app) getPrices(force bool) string {
 		return a.problem(fmt.Sprintf("The price download stopped part way. Trying again in %d minutes.", int(priceEvery.Minutes())))
 	}
 	date, err := goodPrices(b)
+	if err == nil && (dir != "") != bytes.Contains(b[:min(len(b), 2000)], []byte(onlyEurope)) {
+		err = fmt.Errorf("the price file is for another region")
+	}
 	if err != nil {
 		return a.problem("Kept your prices: " + err.Error() + ".")
 	}
@@ -149,7 +171,7 @@ func (a *app) getPrices(force bool) string {
 		return "Already up to date"
 	}
 	if err := writeFile(out, b); err != nil {
-		return a.problem("Couldn't write Prices.lua in the addon folder: " + err.Error())
+		return a.problem("Couldn't write " + name + " in the addon folder: " + err.Error())
 	}
 	a.s.mu.Lock()
 	a.s.PricesAt, a.s.PricesFor, a.s.PriceTag, a.s.Problem = time.Now().UnixMilli(), date, resp.Header.Get("ETag"), ""

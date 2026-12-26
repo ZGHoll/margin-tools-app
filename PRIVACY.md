@@ -9,9 +9,9 @@ of that file Margin uses:
 
 - item scans (vendor prices, item levels and the like) and recipe skill levels
 - where you gathered herbs and ore, and the legs between them
-- dungeon runs: time, loot, group size, level and class
+- dungeon runs: time, loot, group size, level, class and the auction house they were priced at
 - disenchant results
-- your auction sales: item, quantity, price and time
+- your auction sales: item, quantity, price, time and whose auction house it was (US or Europe, Alliance, Horde or Blackwater)
 - a few auction ids you saw, with your server and faction, so Margin knows which market they were at
 - the addon's error notes, and counts of which addon features you used
 
