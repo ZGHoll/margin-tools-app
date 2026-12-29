@@ -64,6 +64,10 @@ func TestTrimKeepsPrivateThingsHome(t *testing.T) {
 			t.Errorf("left out %q", s)
 		}
 	}
+	// the auction house line goes only with its own switch (connect.go), never with an upload
+	if got, ok := trimFile("MarginScannerDB = {\n[\"ahLine\"] = \"a1;20261201;20261229;;;1.2;;;;\",\n[\"scanned\"] = 5,\n}\n"); !ok || strings.Contains(got, "ahLine") || strings.Contains(got, "a1;") {
+		t.Errorf("the auction house line went up with an upload: %v %q", ok, got)
+	}
 	if _, ok := trimFile("not a margin file"); ok {
 		t.Error("a file without MarginScannerDB was read")
 	}
