@@ -52,7 +52,7 @@ li .tm { color:var(--grey); width:64px; flex:none; }
 .sw.on { border-color:var(--gold); } .sw.on::after { left:13px; background:var(--goldHi); }
 .set { display:flex; justify-content:space-between; align-items:center; padding:4px 0; gap:10px; }
 .set > .small { white-space:nowrap; }
-#siteText { white-space:nowrap; } #siteCopy { margin-left:auto; }
+#siteText, #goldText { white-space:nowrap; } #siteCopy, #goldWhat { margin-left:auto; } .set.in { padding-left:16px; } .set.in.no { opacity:.45; pointer-events:none; }
 .path { font:13px Consolas, monospace; color:#d8d4c8; background:var(--panel); border-radius:4px; padding:6px 8px; margin-top:6px; word-break:break-all; }
 .foot { flex:none; display:flex; align-items:center; gap:16px; padding:10px 16px;
   border-top:1px solid var(--line); background:var(--panel); color:var(--grey); font-size:12.5px; }
@@ -118,7 +118,7 @@ a:hover { text-decoration:underline; }
     <ul>
       <li><span class="ok">&#10003;</span><span>Puts fresh prices in the addon every hour</span></li>
       <li><span class="ok">&#10003;</span><span>Sends your scans, nodes and dungeon runs when the game saves them, like the site's auto sync</span></li>
-      <li><span style="color:var(--grey)">&times;</span><span style="color:var(--grey)">Never sends your ledger, mail or settings; never reads anything but Margin's own file. Character names go only with party runs, and only if you turned on &quot;Show me on the leaderboards&quot;</span></li>
+      <li><span style="color:var(--grey)">&times;</span><span style="color:var(--grey)">Never sends your mail or settings, or your gold unless you turn that on; never reads anything but Margin's own file. Character names go only with party runs, and only if you turned on &quot;Show me on the leaderboards&quot;</span></li>
     </ul>
   </div>
   <div style="display:flex; justify-content:flex-end">
@@ -152,6 +152,7 @@ a:hover { text-decoration:underline; }
     <div class="set"><span>Get prices every hour</span><span class="sw" id="swPrices" onclick="flip('prices', this)"></span></div>
     <div class="set"><span>Send my file when the game saves it</span><span class="sw" id="swUploads" onclick="flip('uploads', this)"></span></div>
     <div class="set"><span id="siteText"></span><a class="small hide" id="siteCopy" onclick="copyLink()" title="Copies a link. Open it in another browser, or on your phone, to keep that one up to date too"></a><span class="sw" id="swSite" onclick="flip('connect', this)" title="Shows your professions, level and auction house there. Off removes them from Margin's server"></span></div>
+    <div class="set in" id="goldRow"><span id="goldText"></span><a class="small" id="goldWhat" onclick="act('site','/upload.html#ledger')" title="What the auction house earned and cost you each day, and your top items. Anyone you gave the copied link to sees it too">What it sends</a><span class="sw" id="swGold" onclick="flip('siteGold', this)"></span></div>
     <div class="set"><span>Start with Windows</span><span class="sw" id="swStartup" onclick="flip('startup', this)"></span></div>
     <div class="set"><span style="color:var(--grey); flex:none">WoW folder</span><a class="small" id="wowPath" onclick="act('folder')" title="Choose another folder"></a></div>
   </div>
@@ -237,6 +238,14 @@ function drawSite(v) {
   $("swSite").style.pointerEvents = doing ? "none" : "";
   show("siteCopy", v.site && !doing && !said);
   text("siteCopy", Date.now() - copied < 4000 ? "Copied" : "Copy link");
+  // the auction house's part of it: only with the one above on
+  var gDoing = v.doing && v.doing.gold, gSaid = v.said && v.said.gold;
+  $("goldText").textContent = gDoing ? "One moment..." : gSaid ? gSaid.text : "Add my auction house gold to it";
+  $("goldText").className = gSaid && !gDoing ? (gSaid.bad ? "warn" : "ok") : "";
+  $("swGold").classList.toggle("on", !!v.siteGold);
+  $("goldRow").classList.toggle("no", !v.site && !gSaid);
+  $("swGold").style.pointerEvents = gDoing || doing ? "none" : "";
+  show("goldWhat", !gDoing && !gSaid);
 }
 function copyLink() {
   var box = document.createElement("textarea");   // (the page isn't a website, so the newer clipboard call isn't there)

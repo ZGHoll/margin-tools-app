@@ -19,12 +19,13 @@ import (
 type fakeMe struct {
 	mu   sync.Mutex
 	kept map[string]string // id -> line
+	gold map[string]string // id -> auction house line
 	puts int
 	down bool
 }
 
 func newFakeMe(t *testing.T) *fakeMe {
-	f := &fakeMe{kept: map[string]string{}}
+	f := &fakeMe{kept: map[string]string{}, gold: map[string]string{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -43,15 +44,17 @@ func newFakeMe(t *testing.T) *fakeMe {
 			var b struct {
 				Me   string `json:"me"`
 				Sent int64  `json:"sent"`
+				Gold string `json:"gold"`
 			}
 			if json.NewDecoder(r.Body).Decode(&b) != nil || b.Me == "" || time.Since(time.UnixMilli(b.Sent)) > time.Minute {
 				w.WriteHeader(400)
 				return
 			}
-			f.kept[id] = b.Me
+			f.kept[id], f.gold[id] = b.Me, b.Gold
 			f.puts++
 		case "DELETE":
 			delete(f.kept, id)
+			delete(f.gold, id)
 		}
 		io.WriteString(w, `{"ok":true}`)
 	}))
@@ -217,5 +220,162 @@ func TestConnectNoSave(t *testing.T) {
 	a.actSite(true)
 	if v := a.view(); v.Site || !v.Said["site"].Bad || v.Doing["site"] {
 		t.Fatal("the switch", v.Site, v.Said, v.Doing)
+	}
+}
+
+func TestGoldLine(t *testing.T) {
+	b, err := os.ReadFile("testdata/ahline.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := strings.TrimSpace(string(b))
+	for in, want := range map[string]string{
+		`["ahLine"] = "` + line + `",`:                   line,
+		`["ahLine"] = "a1;20261229;20261229;;;1.2;;;;",`: "a1;20261229;20261229;;;1.2;;;;",
+		`["ahLine"] = "a1;20261229;20261229;;;1.2;;;",`:  "", // a part missing
+		`["ahLine"] = "a1;Suln Somebody;;;;;;;;",`:       "", // a name
+		`["ahLine"] = "a2;1;1;;;1.2;;;;",`:               "", // from a newer addon: not known here
+		`["ledger"] = "a1;1;1;;;1.2;;;;",`:               "",
+	} {
+		if got := goldLine("MarginScannerDB = {\n" + in + "\n}\n"); got != want {
+			t.Errorf("%.40s: got %.40q, want %.40q", in, got, want)
+		}
+	}
+}
+
+// The auction house gold: only with its own switch on, gone from the server when it's off, and never a write more than needed.
+func TestSiteGold(t *testing.T) {
+	wow, saved := fakeWow(t)
+	f := newFakeMe(t)
+	a := newApp(t, wow)
+	opened := ""
+	openLink = func(u string) { opened = u }
+	inGame := true
+	playing = func() bool { return inGame }
+	t.Cleanup(func() { playing = gameRunning })
+	who, one, two := "h=1:113;k=PRIEST", "a1;20261229;20261229;;;1.2;;;;", "a1;20261229;20261229;;;1.3;;;;"
+	text := func(sync, gold string) string {
+		return "MarginScannerDB = {\n[\"sync\"] = \"" + sync + "\",\n[\"ahLine\"] = \"" + gold + "\",\n}\n"
+	}
+	save := func(sync, gold string) {
+		os.WriteFile(saved, []byte(text(sync, gold)), 0o644)
+		a.keepSite(saved, text(sync, gold))
+		a.tellSite()
+	}
+	has := func() (me, gold string, puts int) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		id := siteID(a.s.Site)
+		return f.kept[id], f.gold[id], f.puts
+	}
+	check := func(what, me, gold string, puts int) {
+		t.Helper()
+		if m, g, p := has(); m != me || g != gold || p != puts {
+			t.Fatalf("%s: the server has %q %q after %d writes, want %q %q after %d", what, m, g, p, me, gold, puts)
+		}
+	}
+	save(who, one)
+	if said, ok := a.goldOn(); ok || a.s.SiteGold {
+		t.Fatal("on without the site", said)
+	}
+	a.connectSite()
+	check("connected, the second switch off: no gold", who, "", 1)
+	save(who, two)
+	check("still off: a save changes nothing", who, "", 1)
+	if a.view().SiteGold {
+		t.Fatal("the window says it's on")
+	}
+
+	// on: sent at once, and the browser opens on it
+	if said, ok := a.goldOn(); !ok || !a.view().SiteGold {
+		t.Fatal(said)
+	}
+	check("on", who, two, 2)
+	if opened != siteURL+"/ledger#app="+siteID(a.s.Site) {
+		t.Fatal("opened", opened)
+	}
+	// more gold within the hour waits while you play, and goes when the game closes
+	save(who, one)
+	check("within the hour", who, two, 2)
+	save(who, one)
+	a.tellSite()
+	check("and again", who, two, 2)
+	inGame = false
+	a.tellSite()
+	check("the game closed", who, one, 3)
+	a.tellSite()
+	check("once", who, one, 3)
+	inGame = true
+	// the hour is over
+	save(who, two)
+	a.s.SiteSoon = time.Now().Add(-time.Second).UnixMilli()
+	a.tellSite()
+	check("the hour is over", who, two, 4)
+	// a new level goes at once, with the gold
+	save(who+";lv=20", one)
+	check("a new level", who+";lv=20", one, 5)
+	// and isn't held up by gold that comes after it
+	f.setDown(true)
+	save(who+";lv=21", one)
+	f.setDown(false)
+	a.s.SiteTry = 0
+	save(who+";lv=21", two)
+	check("a new level the server missed", who+";lv=21", two, 6)
+
+	// off with the server away and uploads paused: still removed, as soon as it answers
+	f.setDown(true)
+	a.s.Paused = true
+	if said := a.goldOff(); !strings.Contains(said, "once") || a.view().SiteGold {
+		t.Fatal(said)
+	}
+	f.setDown(false)
+	a.s.SiteTry = 0
+	b := &app{s: loadState(), kick: make(chan bool, 1)} // (after a restart too)
+	if !b.s.SiteUngold || b.s.SiteTry == 0 {
+		t.Fatal("forgotten by the restart")
+	}
+	b.s.SiteTry = 0
+	b.tellSite()
+	if m, g, p := has(); m != who+";lv=21" || g != "" || p != 7 {
+		t.Fatal("not removed", m, g, p)
+	}
+	a.s = b.s
+	a.s.Paused = false
+	save(who+";lv=21", one)
+	check("off: later saves carry none", who+";lv=21", "", 7)
+
+	// switched off while the gold was on its way: taken away again
+	a.goldOn()
+	check("on again", who+";lv=21", one, 8)
+	a.s.SiteWant, a.s.SiteGoldWant, a.s.SiteGold = who+";lv=21", two, false
+	a.tellSite()
+	a.tellSite()
+	check("crossed on the way", who+";lv=21", "", 10)
+
+	// an addon from before it: on, and sent with the first save that has it
+	os.WriteFile(saved, []byte("MarginScannerDB = {\n[\"sync\"] = \""+who+"\",\n}\n"), 0o644)
+	if said, ok := a.goldOn(); !ok || !strings.Contains(said, "next") || !a.s.SiteGold {
+		t.Fatal(said)
+	}
+	save(who, one)
+	check("the first save with it", who, one, 11)
+	// the first switch off takes everything, and the second one with it
+	id := siteID(a.s.Site)
+	a.dropSite()
+	if _, there := f.kept[id]; there || a.s.SiteGold || a.view().SiteGold {
+		t.Fatal("still there")
+	}
+	a.connectSite()
+	if _, g, _ := has(); g != "" {
+		t.Fatal("connected again: gold without being asked", g)
+	}
+	// the switch itself
+	a.actGold(true)
+	if v := a.view(); !v.SiteGold || v.Said["gold"].Bad || v.Doing["gold"] {
+		t.Fatal("the switch", v.SiteGold, v.Said, v.Doing)
+	}
+	a.actGold(false)
+	if v := a.view(); v.SiteGold || v.Said["gold"].Text != "Off. Removed from Margin" {
+		t.Fatal("the switch off", v.SiteGold, v.Said)
 	}
 }

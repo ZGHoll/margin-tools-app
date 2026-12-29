@@ -35,6 +35,7 @@ type view struct {
 	Startup   bool             `json:"startup"`
 	Site      bool             `json:"site"`     // margintools.app is kept up to date
 	SiteLink  string           `json:"siteLink"` // connects another browser
+	SiteGold  bool             `json:"siteGold"` // with what the auction house earned and cost you
 	PricesAt  string           `json:"pricesAt"`
 	PricesFor string           `json:"pricesFor"`
 	NextPrice int              `json:"nextPrice"` // minutes
@@ -72,6 +73,7 @@ func (a *app) view() view {
 	}
 	if v.Site = a.s.Site != ""; v.Site {
 		v.SiteLink = siteLink(a.s.Site)
+		v.SiteGold = a.s.SiteGold
 	}
 	if n := (a.s.NextPrice - time.Now().UnixMilli()) / 60000; n > 0 {
 		v.NextPrice = int(n)
@@ -150,6 +152,8 @@ func (a *app) do(action string, value string) (view, error) {
 		}
 	case "connect":
 		go a.actSite(value == "on")
+	case "siteGold":
+		go a.actGold(value == "on")
 	case "getPrices":
 		go a.act("prices")
 	case "send":
@@ -258,7 +262,7 @@ func openWindow(a *app) {
 		})
 		defer slow.Stop()
 		w = webview2.NewWithOptions(webview2.WebViewOptions{AutoFocus: true, DataPath: data,
-			WindowOptions: webview2.WindowOptions{Title: "Margin Tools", Width: 430, Height: 664, Center: true}})
+			WindowOptions: webview2.WindowOptions{Title: "Margin Tools", Width: 430, Height: 692, Center: true}})
 		slow.Stop()
 		if w == nil {
 			hideOwnWindow()
@@ -275,7 +279,7 @@ func openWindow(a *app) {
 		if dpi, _, _ := getDpiForWindow.Call(uintptr(w.Window())); dpi > 96 {
 			scale = float64(dpi) / 96
 		}
-		w.SetSize(int(414*scale+0.5), int(625*scale+0.5), webview2.HintFixed)
+		w.SetSize(int(414*scale+0.5), int(653*scale+0.5), webview2.HintFixed)
 		_ = w.Bind("mtState", func() view { return a.view() })
 		_ = w.Bind("mtDo", func(action, value string) (view, error) { return a.do(action, value) })
 		page, _ := files.ReadFile("ui.html")

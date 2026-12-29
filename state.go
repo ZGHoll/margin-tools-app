@@ -49,6 +49,13 @@ type state struct {
 	SiteWant  string   `json:"siteWant"`  // what it still has to be told
 	SiteTry   int64    `json:"siteTry"`   // after a failure: not before this
 	SiteDrops []string `json:"siteDrops"` // turned off, still to be deleted from the server
+
+	// "Add my auction house gold to it" (12/29/2026): off until you turn it on
+	SiteGold     bool   `json:"siteGold"`
+	SiteGoldMe   string `json:"siteGoldMe"`   // the line the site has
+	SiteGoldWant string `json:"siteGoldWant"` // the one it goes with next
+	SiteSoon     int64  `json:"siteSoon"`     // only the gold changed: not before this
+	SiteUngold   bool   `json:"siteUngold"`   // turned off: the server still has to forget it
 }
 
 func stateDir() string {

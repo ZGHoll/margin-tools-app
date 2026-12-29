@@ -25,7 +25,12 @@ class and auction house on Margin's server, under a random number and without a 
 number so your browser can show them. A browser can only read them. Turning it off deletes them; so do 90 days without
 playing (`connect.go`).
 
-**Never sent:** the cooldowns it copies between your WoW accounts (they go into the addon's folder on this PC only), the big drops the app lists under Looted, your gold ledger, mail, settings or anything else on your PC. These parts are cut out on your PC, before
+**Your auction house gold:** only if you also turn on **Add my auction house gold to it**, the same place gets what the auction house
+earned and cost you each day, for all characters on that account together, and the three items that sold best and cost most today, in 7
+days, in 30 days and in all, so your browser can show Your ledger. No names, and nothing else about your gold. Anyone you give the copied
+link to can see it. Turning it off deletes it (`connect.go`).
+
+**Never sent:** the cooldowns it copies between your WoW accounts (they go into the addon's folder on this PC only), the big drops the app lists under Looted, your gold ledger (except as above), mail, settings or anything else on your PC. These parts are cut out on your PC, before
 anything is sent (`trim.go`).
 
 ## What it downloads
