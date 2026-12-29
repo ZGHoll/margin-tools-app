@@ -51,6 +51,8 @@ li .tm { color:var(--grey); width:64px; flex:none; }
 .sw::after { content:""; position:absolute; top:1px; left:1px; width:10px; height:10px; border-radius:3px; background:var(--grey); }
 .sw.on { border-color:var(--gold); } .sw.on::after { left:13px; background:var(--goldHi); }
 .set { display:flex; justify-content:space-between; align-items:center; padding:4px 0; gap:10px; }
+.set > .small { white-space:nowrap; }
+#siteText { white-space:nowrap; } #siteCopy { margin-left:auto; }
 .path { font:13px Consolas, monospace; color:#d8d4c8; background:var(--panel); border-radius:4px; padding:6px 8px; margin-top:6px; word-break:break-all; }
 .foot { flex:none; display:flex; align-items:center; gap:16px; padding:10px 16px;
   border-top:1px solid var(--line); background:var(--panel); color:var(--grey); font-size:12.5px; }
@@ -149,6 +151,7 @@ a:hover { text-decoration:underline; }
     <div class="lab"><span>Settings</span><span></span></div>
     <div class="set"><span>Get prices every hour</span><span class="sw" id="swPrices" onclick="flip('prices', this)"></span></div>
     <div class="set"><span>Send my file when the game saves it</span><span class="sw" id="swUploads" onclick="flip('uploads', this)"></span></div>
+    <div class="set"><span id="siteText"></span><a class="small hide" id="siteCopy" onclick="copyLink()" title="Copies a link. Open it in another browser, or on your phone, to keep that one up to date too"></a><span class="sw" id="swSite" onclick="flip('connect', this)" title="Shows your professions, level and auction house there. Off removes them from Margin's server"></span></div>
     <div class="set"><span>Start with Windows</span><span class="sw" id="swStartup" onclick="flip('startup', this)"></span></div>
     <div class="set"><span style="color:var(--grey); flex:none">WoW folder</span><a class="small" id="wowPath" onclick="act('folder')" title="Choose another folder"></a></div>
   </div>
@@ -223,6 +226,30 @@ function drawLoot(rows) {
   });
   tab(onLoot);
 }
+// "Keep margintools.app up to date": its words say what a click did for a few seconds, and once on, a link for another browser
+var siteLink = "", copied = 0;
+function drawSite(v) {
+  var doing = v.doing && v.doing.site, said = v.said && v.said.site, t = $("siteText");
+  siteLink = v.siteLink || "";
+  t.textContent = doing ? "One moment..." : said ? said.text : "Keep margintools.app up to date";
+  t.className = said && !doing ? (said.bad ? "warn" : "ok") : "";
+  $("swSite").classList.toggle("on", !!v.site);
+  $("swSite").style.pointerEvents = doing ? "none" : "";
+  show("siteCopy", v.site && !doing && !said);
+  text("siteCopy", Date.now() - copied < 4000 ? "Copied" : "Copy link");
+}
+function copyLink() {
+  var box = document.createElement("textarea");   // (the page isn't a website, so the newer clipboard call isn't there)
+  box.value = siteLink; box.style.cssText = "position:fixed;left:-999px;user-select:text";
+  document.body.appendChild(box);
+  box.select();
+  var done = document.execCommand("copy");
+  box.remove();
+  if (!done) return;
+  copied = Date.now();
+  text("siteCopy", "Copied");
+  setTimeout(function () { text("siteCopy", "Copy link"); }, 4000);
+}
 var sig = "";
 function mtDraw(v) {
   var s = JSON.stringify(v);
@@ -280,6 +307,7 @@ function mtDraw(v) {
   $("swPrices").classList.toggle("on", v.prices);
   $("swUploads").classList.toggle("on", v.uploads && !v.paused);
   $("swStartup").classList.toggle("on", v.startup);
+  drawSite(v);
   var path = $("wowPath"), parts = (v.wow || "").split("\\");
   path.textContent = v.wow || "Choose...";
   path.title = (v.wow ? v.wow + "\n" : "") + "Choose another folder";

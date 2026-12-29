@@ -7,6 +7,8 @@ WoW: Forever, and [margintools.app](https://margintools.app). It does the work o
   Europe's when you play there. The game reads it on the next `/reload`.
 - **Uploads by itself.** When the game saves your scans, nodes and dungeon runs, it sends them to Margin, so you never
   have to paste a code. Exactly what is sent, and what never is: [PRIVACY.md](PRIVACY.md).
+- **margintools.app knows you.** Turn on "Keep margintools.app up to date" and the site shows your professions, level and
+  auction house in your browser, without pasting a code. Off until you turn it on.
 - **Out of the way.** One icon by the clock and one small window.
 
 Free, no ads, no account. Made by Suln. An unofficial fan-made tool, not affiliated with or endorsed by Blizzard

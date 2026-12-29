@@ -143,6 +143,7 @@ func (a *app) checkFile(path string, force bool) (said string) {
 	text := string(b)
 	a.keepDrops(path, text)
 	a.keepCooldowns(path, text)
+	a.keepSite(path, text)
 	a.shareCooldowns(wow) // now, not after the upload below: that can take a minute on a bad connection
 	trimmed, ok := trimFile(text)
 	runs := runsPrint(trimmed)

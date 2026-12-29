@@ -1,7 +1,7 @@
 package main
 
-// What the app remembers between runs, in %APPDATA%\Margin Tools\state.json. No names, no game data: settings,
-// file times and the short activity list.
+// What the app remembers between runs, in %APPDATA%\Margin Tools\state.json. No names: settings, file times, the short
+// activity list and, with the site kept up to date, the professions and level it was told last.
 
 import (
 	"encoding/json"
@@ -41,6 +41,14 @@ type state struct {
 	Log       []event               `json:"log"`
 	Prompted  string                `json:"prompted"` // the newest version its window opened for by itself
 	Problem   string                `json:"problem"`  // the last thing that went wrong, until it works again
+
+	// "Keep margintools.app up to date" (connect.go)
+	Site      string   `json:"site"`      // its secret, "" when off
+	SiteMe    string   `json:"siteMe"`    // what the site was told last
+	SiteAt    int64    `json:"siteAt"`    // when
+	SiteWant  string   `json:"siteWant"`  // what it still has to be told
+	SiteTry   int64    `json:"siteTry"`   // after a failure: not before this
+	SiteDrops []string `json:"siteDrops"` // turned off, still to be deleted from the server
 }
 
 func stateDir() string {

@@ -20,6 +20,11 @@ of that file Margin uses:
 **Names:** only if you turn on "Show me on the leaderboards" in the addon, the name you typed there is sent, and your full
 clears with a party of five carry the five character names and classes. It's off unless you turn it on.
 
+**Your own browser:** only if you turn on **Keep margintools.app up to date**, the app also keeps your professions, level,
+class and auction house on Margin's server, under a random number and without a name, and opens margintools.app with that
+number so your browser can show them. A browser can only read them. Turning it off deletes them; so do 90 days without
+playing (`connect.go`).
+
 **Never sent:** the cooldowns it copies between your WoW accounts (they go into the addon's folder on this PC only), the big drops the app lists under Looted, your gold ledger, mail, settings or anything else on your PC. These parts are cut out on your PC, before
 anything is sent (`trim.go`).
 
@@ -32,5 +37,5 @@ upload, and doesn't store it.
 
 ## Turning it off
 
-Each switch in the app's window works at once: prices, uploads and Start with Windows. Pause, in the menu of the icon by
+Each switch in the app's window works at once: prices, uploads, margintools.app and Start with Windows. Pause, in the menu of the icon by
 the clock, stops everything. How uploads are used is described on [margintools.app/upload](https://margintools.app/upload.html).

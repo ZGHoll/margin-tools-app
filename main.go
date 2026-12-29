@@ -26,7 +26,7 @@ type app struct {
 	onChange []func()
 	kick     chan bool // a "look now" for the watcher (true: send now)
 	doing    map[string]bool
-	said     map[string]said
+	said     map[string]said                           // (also "site": connect.go)
 	drops    map[string][]drop                         // each saved file's big drops (drops.go)
 	cds      map[string]map[string]map[string]cooldown // each saved file's cooldowns (cooldowns.go)
 	cdSaved  map[string]int64                          // when each saved file was written
@@ -142,6 +142,7 @@ func (a *app) watch() {
 			a.checkFile(f, force)
 		}
 		a.shareCooldowns(wow)
+		a.tellSite()
 		if pricesDue(next, time.Now().UnixMilli()) {
 			a.getPrices(false)
 		}

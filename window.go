@@ -33,6 +33,8 @@ type view struct {
 	Uploads   bool             `json:"uploads"`
 	Paused    bool             `json:"paused"`
 	Startup   bool             `json:"startup"`
+	Site      bool             `json:"site"`     // margintools.app is kept up to date
+	SiteLink  string           `json:"siteLink"` // connects another browser
 	PricesAt  string           `json:"pricesAt"`
 	PricesFor string           `json:"pricesFor"`
 	NextPrice int              `json:"nextPrice"` // minutes
@@ -67,6 +69,9 @@ func (a *app) view() view {
 	}
 	if a.s.PricesAt > 0 {
 		v.PricesAt = clockText(a.s.PricesAt)
+	}
+	if v.Site = a.s.Site != ""; v.Site {
+		v.SiteLink = siteLink(a.s.Site)
 	}
 	if n := (a.s.NextPrice - time.Now().UnixMilli()) / 60000; n > 0 {
 		v.NextPrice = int(n)
@@ -143,6 +148,8 @@ func (a *app) do(action string, value string) (view, error) {
 		if err := setStartWithWindows(value == "on"); err != nil {
 			a.problem("Couldn't change Start with Windows: " + err.Error())
 		}
+	case "connect":
+		go a.actSite(value == "on")
 	case "getPrices":
 		go a.act("prices")
 	case "send":
@@ -251,7 +258,7 @@ func openWindow(a *app) {
 		})
 		defer slow.Stop()
 		w = webview2.NewWithOptions(webview2.WebViewOptions{AutoFocus: true, DataPath: data,
-			WindowOptions: webview2.WindowOptions{Title: "Margin Tools", Width: 430, Height: 636, Center: true}})
+			WindowOptions: webview2.WindowOptions{Title: "Margin Tools", Width: 430, Height: 664, Center: true}})
 		slow.Stop()
 		if w == nil {
 			hideOwnWindow()
@@ -262,13 +269,13 @@ func openWindow(a *app) {
 		win, making, made = w, false, true
 		winMu.Unlock()
 		setWindowIcon(w)
-		// Fixed size (12/20/2026): the page is laid out to fit 414 x 597 exactly, and a narrower or shorter window put
+		// Fixed size (12/20/2026): the page is laid out to fit 414 x 625 exactly, and a narrower or shorter window put
 		// Settings under the footer. Scaled for displays above 100%.
 		scale := 1.0
 		if dpi, _, _ := getDpiForWindow.Call(uintptr(w.Window())); dpi > 96 {
 			scale = float64(dpi) / 96
 		}
-		w.SetSize(int(414*scale+0.5), int(597*scale+0.5), webview2.HintFixed)
+		w.SetSize(int(414*scale+0.5), int(625*scale+0.5), webview2.HintFixed)
 		_ = w.Bind("mtState", func() view { return a.view() })
 		_ = w.Bind("mtDo", func(action, value string) (view, error) { return a.do(action, value) })
 		page, _ := files.ReadFile("ui.html")
