@@ -11,7 +11,7 @@ import (
 
 var trimTop = map[string]bool{"items": true, "skills": true, "scanned": true, "build": true, "version": true,
 	"disenchant": true, "errors": true, "usage": true, "ahSeen": true}
-var trimGold = map[string]bool{"nodes": true, "legs": true, "runs": true, "sales": true, "ahSeen": true, "board": true}
+var trimGold = map[string]bool{"nodes": true, "skins": true, "legs": true, "runs": true, "sales": true, "ahSeen": true, "board": true}
 
 type entry struct {
 	key            string
@@ -192,7 +192,7 @@ func trimFile(text string) (string, bool) {
 		} else if e.hasKey && e.key == "gold" && haveGold {
 			var g []entry
 			for _, x := range gold {
-				if x.hasKey && trimGold[x.key] && !(noShare && (x.key == "nodes" || x.key == "sales")) {
+				if x.hasKey && trimGold[x.key] && !(noShare && (x.key == "nodes" || x.key == "skins" || x.key == "sales")) {
 					g = append(g, x)
 				}
 			}

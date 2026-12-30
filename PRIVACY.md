@@ -9,6 +9,7 @@ of that file Margin uses:
 
 - item scans (vendor prices, item levels and the like) and recipe skill levels
 - where you gathered herbs and ore, and the legs between them
+- the beasts you skinned: where, which kind, its level and what it gave
 - dungeon runs: time, loot, group size, level, class and the auction house they were priced at
 - disenchant results
 - your auction sales: item, quantity, price, time and whose auction house it was (US or Europe, Alliance, Horde or Blackwater)
